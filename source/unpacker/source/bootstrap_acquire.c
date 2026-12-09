@@ -57,7 +57,7 @@ uint8_t *bootstrap_acquire(size_t *out_size) {
   }
 
   if (!elf) {
-    LOG_DEBUG("Bootstrapping MaxHEN.elf...");
+    LOG_DEBUG("Bootstrapping BeastHEN.elf...");
     elf = decompress_bootstrapper(out_size);
     if (!elf)
       return NULL;
