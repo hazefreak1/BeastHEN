@@ -161,13 +161,18 @@ static void scan_payload_directory(PayloadList *list, const char *directory) {
 
     char path[512];
     char marker_path[512];
+    char disabled_path[512];
     const int path_len =
         snprintf(path, sizeof(path), "%s/%s", directory, entry->d_name);
     const int marker_len = snprintf(marker_path, sizeof(marker_path),
                                     "%s/%s.auto_start", directory,
                                     entry->d_name);
+    const int disabled_len = snprintf(disabled_path, sizeof(disabled_path),
+                                     "%s/%s.no_auto_start", directory,
+                                     entry->d_name);
     if (path_len <= 0 || (size_t)path_len >= sizeof(path) || marker_len <= 0 ||
-        (size_t)marker_len >= sizeof(marker_path)) {
+        (size_t)marker_len >= sizeof(marker_path) || disabled_len <= 0 ||
+        (size_t)disabled_len >= sizeof(disabled_path)) {
       LOG_WARN("skipping payload with oversized path: %s", entry->d_name);
       continue;
     }
@@ -193,7 +198,25 @@ static void scan_payload_directory(PayloadList *list, const char *directory) {
 #endif
     }
 
-    if (!is_regular_autostart_marker(marker_path, &scan_error)) {
+    const bool kraken_mount =
+        max_payload_is_kraken_mount_filename(entry->d_name);
+    if (kraken_mount) {
+      const bool auto_start =
+          is_regular_autostart_marker(marker_path, &scan_error);
+      int disabled_error = 0;
+      if (is_regular_autostart_marker(disabled_path, &disabled_error))
+        continue;
+      if (disabled_error != 0) {
+        if (scan_error == 0)
+          scan_error = disabled_error;
+        LOG_WARN("cannot read Kraken Mount auto-start preference: %s",
+                 disabled_path);
+        continue;
+      }
+      /* Internal Kraken Mount is enabled by default; USB needs opt-in. */
+      if (!max_payload_is_internal_payload_path(path) && !auto_start)
+        continue;
+    } else if (!is_regular_autostart_marker(marker_path, &scan_error)) {
       continue;
     }
     char canonical[MAX_PAYLOAD_PATH_SIZE];
@@ -232,6 +255,12 @@ static bool is_loader_payload_filename(const char *filename) {
 static int compare_payload_entries(const void *a, const void *b) {
   const PayloadEntry *first = (const PayloadEntry *)a;
   const PayloadEntry *second = (const PayloadEntry *)b;
+  const bool first_kraken =
+      max_payload_is_kraken_mount_filename(first->filename);
+  const bool second_kraken =
+      max_payload_is_kraken_mount_filename(second->filename);
+  if (first_kraken != second_kraken)
+    return first_kraken ? -1 : 1;
   return max_payload_compare(first->config.priority, first->path,
                                 second->config.priority, second->path);
 }
