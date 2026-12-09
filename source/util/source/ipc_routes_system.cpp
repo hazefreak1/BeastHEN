@@ -10,6 +10,7 @@
 #include "faulthandler.h"
 #include "ipc.hpp"
 #include "max_cjson.hpp"
+#include "sha256.h"
 #include "util_language.h"
 #include "util_platform.h"
 
@@ -19,6 +20,7 @@
 #include <max/ready.h>
 #include <max/version.h>
 
+#include <algorithm>
 #include <cerrno>
 #include <cctype>
 #include <cstring>
@@ -37,6 +39,33 @@ using max::ipc::PayloadKind;
 using max::ipc::Reply;
 using max::ipc::RequestContext;
 using max::ipc::RouteEntry;
+
+bool valid_sha256_hex(const std::string &value) {
+  if (value.size() != SHA256_BLOCK_SIZE * 2)
+    return false;
+  for (const unsigned char c : value) {
+    if (!std::isxdigit(c))
+      return false;
+  }
+  return true;
+}
+
+std::string sha256_hex(const uint8_t digest[SHA256_BLOCK_SIZE]) {
+  static constexpr char kHex[] = "0123456789abcdef";
+  std::string value;
+  value.reserve(SHA256_BLOCK_SIZE * 2);
+  for (size_t i = 0; i < SHA256_BLOCK_SIZE; ++i) {
+    value.push_back(kHex[digest[i] >> 4]);
+    value.push_back(kHex[digest[i] & 0x0f]);
+  }
+  return value;
+}
+
+std::string lowercase_ascii(std::string value) {
+  for (char &c : value)
+    c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+  return value;
+}
 
 Reply handle_test_connection(const RequestContext &) { return Reply::ok(); }
 
@@ -121,10 +150,10 @@ Reply handle_retired_util_command(const RequestContext &ctx) {
 Reply handle_check_update(const RequestContext &) {
   max::cheats::sync::Ps5HttpTransport http;
   max::cheats::sync::HttpRequest req{};
-  req.url = "https://api.github.com/repos/EzioRamesha/MaxHEN/releases/latest";
+  req.url = "https://api.github.com/repos/hazefreak1/BeastHEN/releases/latest";
   req.method = "GET";
   req.accept = "application/vnd.github+json";
-  req.user_agent = "MaxHEN-Updater/1.0";
+  req.user_agent = "BeastHEN-Updater/1.0";
   req.timeout_ms = 15000;
   req.max_body_bytes = 256 * 1024;
 
@@ -148,6 +177,7 @@ Reply handle_check_update(const RequestContext &) {
   const cJSON *pub_item = cJSON_GetObjectItemCaseSensitive(root, "published_at");
   const cJSON *assets = cJSON_GetObjectItemCaseSensitive(root, "assets");
   std::string dl_url;
+  std::string manifest_url;
   if (cJSON_IsArray(assets)) {
     const int n = cJSON_GetArraySize(assets);
     for (int i = 0; i < n; ++i) {
@@ -155,13 +185,51 @@ Reply handle_check_update(const RequestContext &) {
       const cJSON *an = cJSON_GetObjectItemCaseSensitive(a, "name");
       const cJSON *au =
           cJSON_GetObjectItemCaseSensitive(a, "browser_download_url");
-      if (cJSON_IsString(an) && cJSON_IsString(au) &&
-          std::string(an->valuestring) == "MaxHEN.elf") {
-        dl_url = au->valuestring;
-        break;
+      if (cJSON_IsString(an) && cJSON_IsString(au)) {
+        if (std::string(an->valuestring) == "BeastHEN.elf")
+          dl_url = au->valuestring;
+        else if (std::string(an->valuestring) == "payloads.json")
+          manifest_url = au->valuestring;
       }
     }
   }
+  std::string expected_sha256;
+  if (!dl_url.empty() && !manifest_url.empty()) {
+    req.url = manifest_url.c_str();
+    req.max_body_bytes = 256 * 1024;
+    body.clear();
+    const auto manifest_status =
+        http.perform(req, [&](const void *p, size_t n) {
+          body.append(static_cast<const char *>(p), n);
+          return max::cheats::sync::SyncStatus::Ok;
+        });
+    if (manifest_status == max::cheats::sync::SyncStatus::Ok) {
+      cJSON *manifest = cJSON_Parse(body.c_str());
+      const cJSON *payloads =
+          manifest ? cJSON_GetObjectItemCaseSensitive(manifest, "payloads")
+                   : nullptr;
+      if (cJSON_IsArray(payloads)) {
+        const int count = cJSON_GetArraySize(payloads);
+        for (int i = 0; i < count; ++i) {
+          const cJSON *item = cJSON_GetArrayItem(payloads, i);
+          const cJSON *filename =
+              cJSON_GetObjectItemCaseSensitive(item, "filename");
+          const cJSON *checksum =
+              cJSON_GetObjectItemCaseSensitive(item, "checksum");
+          if (cJSON_IsString(filename) && cJSON_IsString(checksum) &&
+              std::string(filename->valuestring) == "BeastHEN.elf") {
+            expected_sha256 = lowercase_ascii(checksum->valuestring);
+            break;
+          }
+        }
+      }
+      if (manifest)
+        cJSON_Delete(manifest);
+    }
+  }
+  if (!valid_sha256_hex(expected_sha256))
+    expected_sha256.clear();
+
   cJSON *out = cJSON_CreateObject();
   cJSON_AddBoolToObject(out, "ok", 1);
   cJSON_AddStringToObject(out, "current", MAXHEN_VERSION);
@@ -172,6 +240,7 @@ Reply handle_check_update(const RequestContext &) {
   cJSON_AddStringToObject(
       out, "published_at", cJSON_IsString(pub_item) ? pub_item->valuestring : "");
   cJSON_AddStringToObject(out, "download_url", dl_url.c_str());
+  cJSON_AddStringToObject(out, "sha256", expected_sha256.c_str());
   char *printed = cJSON_PrintUnformatted(out);
   std::string resp = printed ? printed : "{}";
   if (printed)
@@ -264,7 +333,9 @@ static bool sync_existing_elf_in_dir(const std::string &dir,
     if (S_ISDIR(st.st_mode)) {
       if (sync_existing_elf_in_dir(full, src, depth + 1))
         updated_any = true;
-    } else if (S_ISREG(st.st_mode) && contains_ci(de->d_name, "maxhen") &&
+    } else if (S_ISREG(st.st_mode) &&
+               (contains_ci(de->d_name, "beasthen") ||
+                contains_ci(de->d_name, "maxhen")) &&
                contains_ci(de->d_name, ".elf")) {
       copy_file_atomic(src, full);
       updated_any = true;
@@ -278,17 +349,25 @@ Reply handle_download_update(const RequestContext &ctx) {
   if (!ctx.json)
     return Reply::invalid("Invalid JSON");
   const cJSON *url_item = cJSON_GetObjectItemCaseSensitive(ctx.json, "url");
+  const cJSON *sha_item =
+      cJSON_GetObjectItemCaseSensitive(ctx.json, "sha256");
   if (!cJSON_IsString(url_item) || !url_item->valuestring)
     return Reply::invalid("Missing url");
+  if (!cJSON_IsString(sha_item) || !sha_item->valuestring)
+    return Reply::invalid("Missing SHA-256");
+  const std::string expected_sha256 =
+      lowercase_ascii(sha_item->valuestring);
+  if (!valid_sha256_hex(expected_sha256))
+    return Reply::invalid("Invalid SHA-256");
   const std::string url = url_item->valuestring;
-  if (url.rfind("https://github.com/EzioRamesha/MaxHEN/", 0) != 0 &&
+  if (url.rfind("https://github.com/hazefreak1/BeastHEN/", 0) != 0 &&
       url.rfind("https://objects.githubusercontent.com/", 0) != 0) {
     return Reply::invalid("Untrusted update URL");
   }
 
   (void)::mkdir("/data/MaxHEN/updates", 0777);
-  const std::string tmp_path = "/data/MaxHEN/updates/MaxHEN.elf.tmp";
-  const std::string final_path = "/data/MaxHEN/updates/MaxHEN.elf";
+  const std::string tmp_path = "/data/MaxHEN/updates/BeastHEN.elf.tmp";
+  const std::string final_path = "/data/MaxHEN/updates/BeastHEN.elf";
   const int fd =
       ::open(tmp_path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0666);
   if (fd < 0)
@@ -298,14 +377,25 @@ Reply handle_download_update(const RequestContext &ctx) {
   max::cheats::sync::HttpRequest req{};
   req.url = url.c_str();
   req.method = "GET";
-  req.user_agent = "MaxHEN-Updater/1.0";
+  req.user_agent = "BeastHEN-Updater/1.0";
   req.timeout_ms = 60000;
   req.max_body_bytes = 32 * 1024 * 1024;
 
   size_t total_bytes = 0;
   bool write_err = false;
+  uint8_t elf_magic[4]{};
+  size_t elf_magic_size = 0;
+  SHA256_CTX sha_ctx{};
+  sha256_init(&sha_ctx);
   const auto st = http.perform(req, [&](const void *p, size_t n) {
     const auto *cur = static_cast<const char *>(p);
+    const size_t magic_take =
+        std::min(n, sizeof(elf_magic) - elf_magic_size);
+    if (magic_take > 0) {
+      std::memcpy(elf_magic + elf_magic_size, cur, magic_take);
+      elf_magic_size += magic_take;
+    }
+    sha256_update(&sha_ctx, reinterpret_cast<const uint8_t *>(p), n);
     size_t rem = n;
     while (rem > 0) {
       const ssize_t w = ::write(fd, cur, rem);
@@ -333,22 +423,33 @@ Reply handle_download_update(const RequestContext &ctx) {
         std::string("Update download failed: ") +
         max::cheats::sync::sync_status_name(st));
   }
+  uint8_t actual_digest[SHA256_BLOCK_SIZE]{};
+  sha256_final(&sha_ctx, actual_digest);
+  if (elf_magic_size != sizeof(elf_magic) || elf_magic[0] != 0x7f ||
+      elf_magic[1] != 'E' || elf_magic[2] != 'L' || elf_magic[3] != 'F') {
+    (void)::unlink(tmp_path.c_str());
+    return Reply::failed("Downloaded update is not an ELF file");
+  }
+  if (sha256_hex(actual_digest) != expected_sha256) {
+    (void)::unlink(tmp_path.c_str());
+    return Reply::failed("Update SHA-256 mismatch");
+  }
   if (::rename(tmp_path.c_str(), final_path.c_str()) != 0) {
     (void)::unlink(tmp_path.c_str());
     return Reply::failed("Failed to stage update ELF");
   }
   (void)::mkdir("/data/payloads", 0777);
-  copy_file_atomic(final_path, "/data/payloads/MaxHEN.elf");
+  copy_file_atomic(final_path, "/data/payloads/BeastHEN.elf");
   (void)::mkdir("/data/MaxHEN/payloads", 0777);
-  copy_file_atomic(final_path, "/data/MaxHEN/payloads/MaxHEN.elf");
+  copy_file_atomic(final_path, "/data/MaxHEN/payloads/BeastHEN.elf");
   struct stat eta_st {};
   if (::stat("/data/etaHEN/payloads", &eta_st) == 0 && S_ISDIR(eta_st.st_mode))
-    copy_file_atomic(final_path, "/data/etaHEN/payloads/MaxHEN.elf");
+    copy_file_atomic(final_path, "/data/etaHEN/payloads/BeastHEN.elf");
   struct stat pld_st {};
   if (::stat("/data/pldmgr/payloads", &pld_st) == 0 && S_ISDIR(pld_st.st_mode)) {
     if (!sync_existing_elf_in_dir("/data/pldmgr/payloads", final_path, 0)) {
       (void)::mkdir("/data/pldmgr/payloads/local", 0777);
-      copy_file_atomic(final_path, "/data/pldmgr/payloads/local/MaxHEN.elf");
+      copy_file_atomic(final_path, "/data/pldmgr/payloads/local/BeastHEN.elf");
     }
   }
   struct stat auto_st {};
