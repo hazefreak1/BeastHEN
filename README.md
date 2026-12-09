@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="assets/logo.png" alt="MaxHEN" height="128" width="128"/>
+  <img src="assets/logo.png" alt="Beast HEN" height="128" width="128"/>
 </p>
 
 <p align="center">
-  <b>MaxHEN</b><br/>
-  An all-in-one HEN, Toolbox &amp; WebUI Studio for PlayStation 5 and PlayStation 4
+  <b>Beast HEN</b><br/>
+  PS5 Homebrew Enabler, Toolbox &amp; WebUI Studio
 </p>
 
 <p align="center">
@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <b><a href="#why-maxhen">Why MaxHEN?</a></b>
+  <b><a href="#why-beast-hen">Why Beast HEN?</a></b>
   ·
   <b><a href="#features">Features</a></b>
   ·
@@ -31,89 +31,78 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" alt="license"/></a>
-  <img src="https://img.shields.io/badge/Platform-PlayStation%205%20%26%204-003791?style=flat&logo=playstation" alt="PlayStation 5 & 4"/>
+  <img src="https://img.shields.io/badge/Platform-PlayStation%205-003791?style=flat&logo=playstation" alt="PlayStation 5"/>
   <img src="https://img.shields.io/badge/WebUI%20Studio-%3A9080-7C3AED?style=flat" alt="WebUI Studio :9080"/>
   <img src="https://img.shields.io/badge/C%2FC%2B%2B-00599C?style=flat&logo=cplusplus&logoColor=white" alt="C/C++"/>
   <img src="https://img.shields.io/badge/Build-CMake-064F8C?style=flat&logo=cmake" alt="CMake"/>
 </p>
 
 <p align="center">
-  <b>MaxHEN</b> (by <b>Ezio/Ramesh</b>) is a next-generation, unified homebrew stack for both <b>PS5</b> (<code>MaxHEN.elf</code>) and <b>PS4</b> (<code>MaxHEN-PS4.elf</code>).<br/>
+  <b>Beast HEN</b> is a PS5-only project based on the GPLv3-licensed MaxHEN codebase by <b>Ezio/Ramesh</b>. Its main payload is <code>BeastHEN.elf</code>.<br/>
   One payload prepares the console, injects the ShellUI Toolbox &amp; Quick Menu, launches the built-in <b>WebUI Studio (:9080)</b>,<br/>
   and runs live customizable overlays, Remote Music + 8-Channel Music Focus Mode, adaptive cooling, cheats, plugins, and servers.
 </p>
 
 <br>
 
-# Why MaxHEN?
+# Why Beast HEN?
 
-Most console HENs force you to choose between a lightweight payload with almost no UI, or a heavy monolith where a single crash takes down the whole system. **MaxHEN** was built to combine the best ideas from **etaHEN**, **nexHEN**, and **GoldHEN** — and go even further:
+Beast HEN builds on the GPLv3 MaxHEN codebase as a PS5-only project. The WebUI includes verified update staging and a custom theme editor with console-stored profiles; the native Theme Manager applies those profile colors to the HEN performance overlay. The original Sony dashboard remains unchanged.
 
-1. **One Unified Ecosystem for Both PS5 & PS4**
-   - Every GitHub Release publishes **`MaxHEN.elf` (PS5)** and **`MaxHEN-PS4.elf` (PS4, 5.05–13.00)** side by side with a unified `payloads.json`, sharing the same `config.ini`, WebUI Studio (`:9080`), and core libraries.
+1. **One PS5 Ecosystem**
+   - Releases publish **`BeastHEN.elf`** and a `payloads.json` catalogue for the PS5 build.
 2. **Built-in WebUI Studio (`http://<Console-IP>:9080/`) — Zero PC Software Required**
-   - Control your PS5 or PS4 from any phone, tablet, or browser on your LAN: drag-and-drop **Remote PKG Installer** (native AppInstUtil on PS5, native BGFT on PS4, plus auto-delete after install), **Full File Manager** (browse, copy, move, edit, upload, zip, save & DB backup), **Live Telemetry & Temp Sparkline**, **Live `config.ini` Editor**, **Klog Streamer**, and **Payload/Plugin/Cheat control**.
+   - Control the PS5 from a phone, tablet, or browser on your LAN: **Remote PKG Installer**, **File Manager**, live telemetry, `config.ini` editor, logs, and payload/plugin controls.
 3. **Remote Music Player + True 8-Channel Music Focus Mode**
-   - Stream MP3/FLAC/WAV directly from your phone or PC browser to your PS5/PS4 TV/HDMI audio with a **10-band EQ**, spectrum visualizer, album art & now-playing display, and **true 8-channel (`0xff`) Home/Game-tile BGM muting** inside `SceShellUI` (`:9081`) so game-tile music never clashes with your tracks.
-4. **Intelligent Auto-Adaptive PS4 Fan Controller (No More Jet-Engine Pulsing)**
-   - Standard PS4 fan tools send a raw/truncated threshold that turns the PS4 Syscon into an aggressive **0% ↔ 100% on/off switch** when holding low targets like `60°C`.
-   - MaxHEN uses proper **28-byte `/dev/icc_fan` `GET-modify-SET`** (preserving Sony's internal Syscon PID/ramp bytes) paired with an **EMA temperature filter**, **thermal velocity (`dT/dt`) prediction**, **4-zone adaptive speed bands (Slow → Medium → Fast → Max)**, **2°C hysteresis**, and an **acoustic slew-rate limiter** — keeping your PS4 cool and whisper-smooth.
+   - Stream MP3/FLAC/WAV from a phone or PC browser to PS5 HDMI audio, with EQ, spectrum visualization, album art, and now-playing display.
+4. **Thermal and Service Controls**
+   - Configure the PS5 fan curve, monitor temperatures, and manage optional services from the Toolbox or WebUI.
 5. **Full `nexHEN`-Style Live Overlay Customization & Services Supervisor**
    - Customize your in-game monitor bar live from **Toolbox** or **WebUI `:9080`**: **Label RGB**, **Value RGB**, **Background RGB & Opacity**, **°C / °F**, **Font Size**, **Edge/Align/Offsets**, and per-metric toggles (`FPS`, `CPU`, `GPU/SoC`, `RAM`, `Fan %`, `IP`, `Uptime`).
    - Toggle optional servers (`ftpsrv :2121`, `klogsrv :3232`, `binsrv :9090`, `shsrv :2323`, `gdbsrv :2159`, `rpcsrv :733`) directly from **Toolbox → Network → Services & Servers** or WebUI.
 6. **Crash-Isolated Architecture & Verified CI**
-   - Critical daemon (`daemon.elf`), utility daemon (`util.elf`), and `SceShellUI` hooks run separated with automatic **Rest Mode recovery**. Every release is built in CI for both PS5 and PS4 and validated by an automated host unit test suite.
+   - The daemon, utility service, and ShellUI hooks are separate components. Releases build for PS5 only and run through the host-side CI checks.
 
 <br>
 
 # Features
 
-| Feature | PS5 (`MaxHEN.elf`) | PS4 (`MaxHEN-PS4.elf`) |
-| --- | :---: | :---: |
-| **WebUI Studio (`:9080`)** — Dashboard, File Manager, Media, Backup, Logs, Config | ✅ | ✅ |
-| **Remote PKG Installer** (Drag-and-drop, HTTP URL, Auto-Delete After Install) | ✅ (AppInstUtil) | ✅ (Native BGFT) |
-| **Remote Music Player + 8-Channel Music Focus Mode** (`:9081` HDMI audio + BGM mute + Album Art) | ✅ | ✅ |
-| **Live Overlay Customization** (RGB Label/Value/BG, Opacity, °C/°F, Font Size, Position, Metrics) | ✅ | ✅ (Telemetry + Config) |
-| **Fan Control** (Target Temp, Dynamic Fan Curve, PS4 Intelligent Auto-Adaptive Syscon Servo) | ✅ | ✅ (28-byte Adaptive) |
-| **Services & Servers Supervisor** (`ftpsrv`, `klogsrv`, `binsrv`, `shsrv`, `gdbsrv`, `rpcsrv`) | ✅ | ✅ |
-| **ShellUI Toolbox & In-Game Quick Menu (`L1+R1+Options`)** | ✅ | ✅ |
-| **PRX / SPRX Plugin Manager & User Payload Loader** | ✅ | ✅ |
-| **Cheat Engine (JSON/SHN/MC4/ShnExt) & XML Game Patches** | ✅ | 🚧 (DB & UI ready) |
-| **Forced 120Hz Output & HFR/VRR Unlock** | ✅ | N/A |
-| **Offline Remote Play Pairing, Rest Mode Recovery & App Jailbreak** | ✅ | ✅ (Rest Mode / JB) |
+| PS5 feature | Status |
+| --- | :---: |
+| **WebUI Studio (`:9080`)** — Dashboard, File Manager, Media, Backup, Logs, Config | Existing |
+| **Remote PKG Installer** (Drag-and-drop, HTTP URL) | Existing |
+| **Remote Music Player** (HDMI audio, album art, now-playing) | Existing |
+| **Theme Manager** (built-in and custom profile selection) | WebUI profiles saved on PS5; native Toolbox applies profile colors to the HEN overlay |
+| **Performance Mode** | One switch for HFR/VRR, 120-Hz output, and the dynamic fan curve |
+| **Media gallery** (captures, photos, browser video preview) | Existing; native video playback on PS5 TV planned |
+| **Beast HEN updater** | SHA-256 and ELF-checked staging; optional auto-stage when WebUI opens |
+| **Payload and plugin manager** | Existing; internal Kraken Mount autostarts first when installed |
+| **ShellUI Toolbox & In-Game Quick Menu (`L1+R1+Options`)** | Existing |
 
 # Shortcuts & Controls
 
 | Shortcut (Hold ~600ms) | Action | Platform |
 | --- | --- | --- |
-| **`L1 + R1 + OPTIONS`** | Open **MaxHEN In-Game Quick Menu** | PS5 & PS4 |
-| **`L1 + R1 + TRIANGLE`** | Toggle **Music Focus Mode** (8-Channel Home/Game BGM Mute) | PS4 |
-| **`L1 + R1 + SQUARE`** | Instant **Live APU Temp & Fan % Telemetry Toast** | PS4 |
+| **`L1 + R1 + OPTIONS`** | Open **Beast HEN In-Game Quick Menu** | PS5 |
 | Custom Toolbox / Cheats shortcuts | Configurable in **Toolbox → Preferences** (`L2+R3`, `R3+L3`, `L2+Triangle`, `Long Options`) | PS5 |
 
 <br>
 
 # Run
 
-### PS5 (`MaxHEN.elf`)
+### PS5 (`BeastHEN.elf`)
 
 1. Run your PS5 kernel exploit and start an external [PS5 `elfldr`](https://github.com/ps5-payload-dev/elfldr) on port **9021**.
-2. Load your own `kstuff`, then send **`MaxHEN.elf`** to port **9021**.
-3. Open **PS5 Settings → ★ MaxHEN Toolbox**, or open **`http://<PS5-IP>:9080/`** in any browser on your LAN.
+2. Load your own `kstuff`, then send **`BeastHEN.elf`** to port **9021**.
+3. Open **PS5 Settings → ★ Beast HEN Toolbox**, or open **`http://<PS5-IP>:9080/`** in any browser on your LAN.
 
 ```text
-MaxHEN.elf → bootstrapper → max_elfldr.elf (:9020) → util.elf → daemon.elf → ShellUI Toolbox + WebUI (:9080)
+BeastHEN.elf → bootstrapper → max_elfldr.elf (:9020) → util.elf → daemon.elf → ShellUI Toolbox + WebUI (:9080)
 ```
-
-### PS4 (`MaxHEN-PS4.elf`, FW 5.05–13.00)
-
-1. Run your PS4 kernel exploit (e.g. GoldHEN / PPPwn / WebKit + `elfldr` on port **9021**).
-2. Send **`MaxHEN-PS4.elf`** to port **9021** — it stages and starts both `daemon.elf` and `shellui.elf` automatically.
-3. Open **`http://<PS4-IP>:9080/`** in any browser for WebUI Studio, Remote PKG Installer (native BGFT), Remote Music, Adaptive Fan Control, and Services.
 
 ### Optional Payload Servers (`/data/MaxHEN/services/`)
 
-Place any optional `ps5-payload-dev` / `ps4-payload-dev` server ELFs (`ftpsrv.elf`, `binldr.elf`, `shsrv.elf`, `gdbsrv.elf`, `rpcsrv.elf`) in `/data/MaxHEN/services/` (or `/data/MaxHEN/payloads/`), then toggle them live from **MaxHEN Toolbox → Network → Services & Servers** or **WebUI Studio `:9080`**.
+Place optional PS5 server ELFs (`ftpsrv.elf`, `binldr.elf`, `shsrv.elf`, `gdbsrv.elf`, `rpcsrv.elf`) in `/data/MaxHEN/services/` (or `/data/MaxHEN/payloads/`), then toggle them from **Beast HEN Toolbox → Network → Services & Servers** or the WebUI (`:9080`). The legacy `/data/MaxHEN` directory remains in use for compatibility during the migration.
 
 ### External Plugins (PS5)
 
@@ -121,7 +110,7 @@ Place any optional `ps5-payload-dev` / `ps4-payload-dev` server ELFs (`ftpsrv.el
 
 FTP is provided by the separate
 [`maxHEN-ftpsrv-plugin`](https://github.com/OnionBuddies/maxHEN-ftpsrv-plugin).
-Install it as `/data/MaxHEN/plugins/FTPS00001.elf`; MaxHEN discovers and
+Install it as `/data/MaxHEN/plugins/FTPS00001.elf`; Beast HEN discovers and
 starts the plugin, and its dynamic settings page provides enable, port, and
 restart controls. The plugin retains upstream `ftpsrv` commands such as
 `KILL`, `SELF`, `SCHK`, `MTRW`, and `AUTHID` where supported.
@@ -139,7 +128,7 @@ its own options under `/data/shadowmount/config.ini`.
 
 DPI v2 is provided by the optional external
 [`maxHEN-dpiv2-plugin`](https://github.com/OnionBuddies/maxHEN-dpiv2-plugin).
-Install it as `/data/MaxHEN/plugins/DPIV00001.elf`; MaxHEN discovers and
+Install it as `/data/MaxHEN/plugins/DPIV00001.elf`; Beast HEN discovers and
 starts it, and its dynamic settings page provides enable, API port, WebUI port,
 and restart controls. The browser remains the installer interface, including
 chunked uploads, queue management, staged-file reuse, and SSE progress. The
@@ -148,11 +137,11 @@ default WebUI URL is `http://<console>:12800`.
 ### Remote Play
 
 Remote Play pairing is available from **Toolbox → Network → Remote Play**.
-The current account must already be activated. If it is not, MaxHEN blocks
+The current account must already be activated. If it is not, Beast HEN blocks
 the Remote Play page and directs you to **Toolbox → Account → Account
-activation**. Once the account is activated, MaxHEN enables the Remote Play
+activation**. Once the account is activated, Beast HEN enables the Remote Play
 registry setting and displays the pairing PIN. Enter that PIN in the official
-Remote Play client while the page is open; MaxHEN uses the native PS5 Remote
+Remote Play client while the page is open; Beast HEN uses the native PS5 Remote
 Play service to confirm the registered device.
 
 The feature provides pairing and registration only. Video streaming and client
@@ -167,11 +156,25 @@ Place standalone payloads in:
 ```
 
 Only plain `.elf` files are supported. Auto-start can be turned on in the Toolbox;
-MaxHEN remembers that choice with a matching `.auto_start` file next to the ELF.
+Beast HEN remembers that choice with a matching `.auto_start` file next to the ELF.
+
+Download the PS5 ELF from the [official Kraken Mount releases](https://github.com/quer3q/kraken-mount/releases/latest)
+and place it at `/data/MaxHEN/payloads/kraken-mount.elf`. Beast HEN starts it
+automatically before other user auto-start payloads. Its Toolbox toggle is on
+by default for this internal location; turning it off writes a
+`kraken-mount.elf.no_auto_start` marker. A copy on USB needs its Toolbox
+auto-start toggle enabled explicitly. Kraken Mount is not bundled or downloaded
+by Beast HEN. Load a compatible kstuff build (including kstuff-ng)
+before `BeastHEN.elf`; Beast HEN's startup check confirms the kstuff mprotect
+capability but does not identify a specific kstuff-ng version. The startup
+sequence starts Kraken Mount after Beast HEN's services and private ELF loader
+are ready.
+Updating Kraken Mount requires replacing this startup ELF with the newer
+release; Beast HEN does not currently fetch third-party payload updates.
 
 All `.elf` filenames use the same Payload page, loader, and auto-start flow. A
 recorded running instance is left running by later launch and auto-start
-requests. MaxHEN plugins are a separate category and belong in
+requests. Beast HEN plugins are a separate category and belong in
 `/data/MaxHEN/plugins/`.
 
 ### Cheats
@@ -187,11 +190,11 @@ optional process and 8-hex source ID:
 ```
 
 `PROCESS` is optional. `SOURCE_ID` is a stable physical-source discriminator.
-MaxHEN loads every compatible source for the title/version/process, so
+Beast HEN loads every compatible source for the title/version/process, so
 independent JSON, SHN, MC4, and ShnExt files can coexist. A source with an
 explicit process is only used for that process; a source without one is generic.
 
-Cheats load from disk. If a file changes, MaxHEN reloads it without restarting the whole stack.
+Cheats load from disk. If a file changes, Beast HEN reloads it without restarting the whole stack.
 
 `DOWNLOAD_CHEATS` downloads a cheat catalog ZIP over HTTPS (GitHub or cnb.cool), extracts the `cheats/` tree, and copies `json/`, `shn/`, and `mc4/` files into this directory with their original names. `[cheats] mirror=auto` uses cnb.cool when the UI/system language is Simplified Chinese, otherwise GitHub.
 
@@ -208,7 +211,7 @@ Place Illusion `PS-Game-Patch` XML files in:
 
 You can also import `.xml` files into `/user/data/MaxHEN/patches/xml/` through the built-in File Browser. Persistent per-game toggle state is stored in `/data/MaxHEN/patches/state/<TITLE_ID>.json`. Online XML catalog sync is not included.
 
-Open **Toolbox → Game → Game Patches (XML)** or press `Options` on a game tile on the PS5 home screen (**★ MaxHEN Game Patches**) to browse installed XML patches, pre-toggle patches before launching a title, or toggle patches live while a game is running.
+Open **Toolbox → Game → Game Patches (XML)** or press `Options` on a game tile on the PS5 home screen (**★ Beast HEN Game Patches**) to browse installed XML patches, pre-toggle patches before launching a title, or toggle patches live while a game is running.
 
 XML patches match active `TitleID` and `AppVer` metadata (comma-separated versions and `AppVer="mask"` are supported). Direct addresses are resolved relative to `ImageBase` (default `0x00400000`) and `AppElf`. Supported types are `byte`, `bytes16`, `bytes32`, `bytes64`, `bytes` (up to 1024 bytes), `float32`, `float64`, `utf8`, and `utf16`, plus pattern types `mask` and `mask_jump32` (two-digit hex pairs with `?`/`??` wildcards, signed `Offset`, and `Size` >= 5 for `mask_jump32`). Both the source pattern and exact `Target` code-cave signature in `mask_jump32` must resolve uniquely in executable ranges. Integer literals accept decimal, `0x`/`#`/`$`-prefixed hex, and unprefixed hex literals used in `PS-Game-Patch` XMLs; strings support `\n`, `\t`, `\r`, `\0`, `\\`, and `\xHH` escapes. Disabling a patch restores the original bytes captured before enabling (refusing to overwrite if live memory was modified elsewhere).
 
@@ -273,7 +276,7 @@ Run `./scripts/build.sh --help` for the complete option list.
 
 | Path | Description |
 | --- | --- |
-| `build/bin/MaxHEN.elf` | Final payload sent to the console |
+| `build/bin/BeastHEN.elf` | Final PS5 payload sent to the console |
 | `build/bin/bootstrapper.elf` | Uncompressed bootstrapper |
 | `build/bin/bootstrapper.elf.lzma` | Bootstrapper embedded by the final payload |
 | `build/bin/daemon.elf` | Critical daemon |
@@ -304,7 +307,7 @@ directory-watch tests fail.
 
 # Configuration
 
-MaxHEN reads and writes the same config in two places:
+Beast HEN currently keeps the existing MaxHEN config paths for compatibility:
 
 ```text
 /data/MaxHEN/config.ini
@@ -312,7 +315,7 @@ MaxHEN reads and writes the same config in two places:
 ```
 
 Most options can be changed in the Toolbox. The format is
-`schema_version=1`. If no file exists, MaxHEN writes a commented
+`schema_version=1`. If no file exists, Beast HEN writes a commented
 default from [`config.ini.example`](config.ini.example).
 
 The Custom PKG Installer stores comma-separated folders under `[pkg]` as
@@ -374,7 +377,7 @@ Firmware-specific package support still needs console validation.
 | Tool | Purpose |
 | --- | --- |
 | [`scripts/daemon_log.py`](scripts/daemon_log.py) | Stream daemon logs; use [`scripts/capture_klog.py`](scripts/capture_klog.py) to capture kernel logs |
-| [`scripts/shutdown_max.py`](scripts/shutdown_max.py) | Shut down the MaxHEN userland stack without killing `kstuff` |
+| [`scripts/shutdown_max.py`](scripts/shutdown_max.py) | Shut down the Beast HEN userland stack without killing `kstuff` |
 | [`scripts/sync_dependencies.sh`](scripts/sync_dependencies.sh) | Fetch or build external payload inputs |
 
 <br>
@@ -392,7 +395,7 @@ Firmware-specific package support still needs console validation.
 │   ├── util/                  Utility daemon, IPC, and cheats
 │   ├── shellui/               Toolbox and ShellUI hooks
 │   ├── i18n/                  Shared Toolbox / notification locale catalogs
-│   ├── unpacker/              Final MaxHEN payload wrapper
+│   ├── unpacker/              Final Beast HEN payload wrapper
 │   ├── libmax_*/            Shared in-tree libraries
 │   ├── common/                Shared low-level implementations
 │   └── platform/ps5/stubs/    PS5 system-library link stubs
@@ -408,16 +411,16 @@ See [the architecture document](docs/arch.md) for the complete module and IPC ma
 
 # Troubleshooting
 
-1. Before loading MaxHEN, make sure the external `elfldr` is reachable on port **9021**.
+1. Before loading Beast HEN, make sure the external `elfldr` is reachable on port **9021**.
 2. Make sure the payload was built for this firmware with a complete PS5 Payload SDK.
-3. If the Toolbox does not appear, wait for `util → daemon` to finish and check the logs. Load your own kstuff before MaxHEN.
+3. If the Toolbox does not appear, wait for `util → daemon` to finish and check the logs. Load your own kstuff before Beast HEN.
 4. When you report a problem, include firmware, exploit host, SDK version, build type, logs, and steps to reproduce.
 
 <br>
 
 # Credits & References
 
-**MaxHEN** is maintained by **Ezio/Ramesh** and stands on the shoulders of the PlayStation homebrew community:
+**Beast HEN** is a PS5-only fork based on the GPLv3-licensed MaxHEN codebase by **Ezio/Ramesh**. It preserves the upstream license and credits, and stands on the shoulders of the PlayStation homebrew community:
 
 ### Special Thanks & Contributors
 - **ItsJokerZz** ([nexHEN](https://github.com/ItsJokerZz/nexHEN)) — PS4/PS5 architecture, overlay customization, BGFT/Syscon fan reference & service supervisor inspiration
@@ -441,5 +444,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 This project is licensed under the [GNU General Public License v3.0](LICENSE).
 Third-party components retain their respective licenses and notices.
 
-> MaxHEN is an unofficial homebrew project and is not affiliated with Sony Interactive Entertainment.
+> Beast HEN is an unofficial homebrew fork based on MaxHEN and is not affiliated with Sony Interactive Entertainment.
 > Use it only on hardware you own and at your own risk. No warranty is provided.
