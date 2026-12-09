@@ -5,6 +5,7 @@
 #pragma once
 
 #include <max/elf_name.h>
+#include <max/payload_identity.h>
 
 #include <cstddef>
 #include <cstring>
@@ -41,6 +42,23 @@ inline bool is_payload_elf_name(const char *name) {
   const std::size_t n = std::strlen(name);
   return max_elf_name_has_suffix(name, n) &&
          max_elf_name_stem_n(name, n) > 0;
+}
+
+inline bool regular_marker_exists(const std::string &path) {
+  struct stat st {};
+  return ::stat(path.c_str(), &st) == 0 && S_ISREG(st.st_mode);
+}
+
+/** Internal Kraken Mount starts by default; removable payloads need opt-in. */
+inline bool payload_auto_start_enabled(const std::string &path) {
+  if (max_payload_is_kraken_mount_filename(path.c_str())) {
+    if (regular_marker_exists(path + ".no_auto_start"))
+      return false;
+    if (regular_marker_exists(path + ".auto_start"))
+      return true;
+    return max_payload_is_internal_payload_path(path.c_str());
+  }
+  return regular_marker_exists(path + ".auto_start");
 }
 
 inline bool is_installed_payload_path(const std::string &path) {

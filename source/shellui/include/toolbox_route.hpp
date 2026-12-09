@@ -19,6 +19,7 @@ enum class Page : unsigned char {
   PayloadConfig,      /**< per-Payload configuration page */
   OverlayMetrics,     /**< overlay metric list (overlay_metrics.xml) */
   OverlayMetricConfig, /**< per-overlay metric page (overlay_<id>.xml) */
+  ThemeManager,       /**< Beast HEN native overlay theme profiles */
   Sprx,
   SprxConfig,         /**< per-module SPRX catalog page (sprx_<id>.xml) */
   Plugins,            /**< built-in and externally discovered plugins */
@@ -64,6 +65,7 @@ struct RouteFlags {
   bool is_payload_config = false;
   bool is_overlay_metrics = false;
   bool is_overlay_metric = false;
+  bool is_theme_manager = false;
   bool is_plugins = false;
   bool is_sprx = false;
   bool is_sprx_config = false;
@@ -102,6 +104,7 @@ constexpr bool restores_parent_on_pop(Page page) {
   return page == Page::CheatProgress || page == Page::RemotePlay ||
          page == Page::FileBrowser || page == Page::PatchGame ||
          page == Page::PayloadConfig || page == Page::OverlayMetricConfig ||
+         page == Page::ThemeManager ||
          page == Page::PluginConfig ||
          page == Page::SprxConfig ||
          page == Page::DynamicPlugin ||
@@ -130,6 +133,8 @@ inline constexpr std::string_view kOgDebugXml =
     "Sce.Vsh.ShellUI.Legacy.src.Sce.Vsh.ShellUI.Settings.Plugins.og_debug.xml";
 inline constexpr std::string_view kOverlayMetricsXml =
     "Sce.Vsh.ShellUI.Legacy.src.Sce.Vsh.ShellUI.Settings.Plugins.overlay_metrics.xml";
+inline constexpr std::string_view kThemeManagerXml =
+    "Sce.Vsh.ShellUI.Legacy.src.Sce.Vsh.ShellUI.Settings.Plugins.theme_manager.xml";
 inline constexpr std::string_view kFileBrowserXml =
     "Sce.Vsh.ShellUI.Legacy.src.Sce.Vsh.ShellUI.Settings.Plugins.file_browser.xml";
 inline constexpr std::string_view kFileBrowserPkgXml =

@@ -44,6 +44,7 @@ constexpr OnPressDomain onpress_domain_for_page(Page page) {
     return OnPressDomain::PayloadConfig;
   case Page::OverlayMetrics:
   case Page::OverlayMetricConfig:
+  case Page::ThemeManager:
     return OnPressDomain::Root;
   case Page::Sprx:
   case Page::SprxConfig:
