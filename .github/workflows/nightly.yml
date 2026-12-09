@@ -16,6 +16,10 @@ on:
         description: Build and publish today's nightly even if main has not changed
         type: boolean
         default: false
+      build_only:
+        description: Build the selected ref and upload BeastHEN.elf without host tests or release publishing
+        type: boolean
+        default: false
   pull_request:
     paths:
       - .github/workflows/nightly.yml # build-only check when this file changes
@@ -47,6 +51,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           FORCE: ${{ inputs.force }}
+          BUILD_ONLY: ${{ inputs.build_only }}
         run: |
           set -euo pipefail
           last_tag=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" | \
@@ -64,7 +69,10 @@ jobs:
               echo "publish=false" >> "$GITHUB_OUTPUT"
               ;;
             schedule|workflow_dispatch)
-              if [ "$FORCE" = true ] || [ "$last" != "$GITHUB_SHA" ]; then
+              if [ "$BUILD_ONLY" = true ]; then
+                echo "build=true" >> "$GITHUB_OUTPUT"
+                echo "publish=false" >> "$GITHUB_OUTPUT"
+              elif [ "$FORCE" = true ] || [ "$last" != "$GITHUB_SHA" ]; then
                 echo "build=true" >> "$GITHUB_OUTPUT"
                 echo "publish=true" >> "$GITHUB_OUTPUT"
               else
@@ -152,6 +160,7 @@ jobs:
           ./scripts/build.sh --release --jobs "$(nproc)"
 
       - name: Host unit tests
+        if: inputs.build_only != true
         run: |
           make -C source/util/tests KEYSTONE_PREFIX="$KEYSTONE_PREFIX" -j"$(nproc)" test
           git ls-files -z '*.py' ':!third_party' | xargs -0 -r python3 -m py_compile
