@@ -10,6 +10,25 @@
 #define MAX_PAYLOAD_IDENTITY_SIZE 18
 #define MAX_PAYLOAD_PATH_SIZE 1024
 
+/* Kraken Mount's upstream PS5 release uses this ELF basename. */
+static inline bool max_payload_is_kraken_mount_filename(const char *filename) {
+  static const char expected[] = "kraken-mount.elf";
+  if (!filename)
+    return false;
+  const char *base = strrchr(filename, '/');
+  base = base ? base + 1 : filename;
+  if (strlen(base) != sizeof(expected) - 1)
+    return false;
+  for (size_t i = 0; i < sizeof(expected) - 1; ++i) {
+    char c = base[i];
+    if (c >= 'A' && c <= 'Z')
+      c = (char)(c - 'A' + 'a');
+    if (c != expected[i])
+      return false;
+  }
+  return true;
+}
+
 /* ShellUI sandbox aliases must identify the same file as the private loader. */
 static inline bool max_payload_canonical_path(const char *path, char *out,
                                                 size_t out_sz) {
@@ -27,6 +46,22 @@ static inline bool max_payload_canonical_path(const char *path, char *out,
     memcpy(out, "/mnt", prefix);
   memcpy(out + prefix, path, length + 1);
   return true;
+}
+
+/* Treat the internal Beast HEN payload directory as trusted for Kraken Mount's
+ * default autostart; removable USB payloads still require an explicit marker. */
+static inline bool max_payload_is_internal_payload_path(const char *path) {
+  char canonical[MAX_PAYLOAD_PATH_SIZE];
+  if (!max_payload_canonical_path(path, canonical, sizeof(canonical)))
+    return false;
+  static const char *const prefixes[] = {
+      "/data/MaxHEN/payloads/", "/data/maxhen/payloads/"};
+  for (size_t i = 0; i < sizeof(prefixes) / sizeof(prefixes[0]); ++i) {
+    const size_t length = strlen(prefixes[i]);
+    if (strncmp(canonical, prefixes[i], length) == 0)
+      return true;
+  }
+  return false;
 }
 
 static inline bool max_payload_identity_from_path(const char *path,
