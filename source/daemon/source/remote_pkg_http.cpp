@@ -1875,7 +1875,7 @@ $("fmEditSave").onclick=async()=>{
   const res=await fetch("/api/fs/write",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({path:fmEditTarget,content:$("fmEditArea").value})});
   const d=await res.json();toast(d.ok?"Saved!":"Save failed");if(d.ok)fmLoad(fmActive,fmPanes[fmActive].cur);
 };
-let fmActiveXhr=null;
+)HTML"; const char kIndexHtmlScriptContinuation[] = R"HTML(let fmActiveXhr=null;
 $("fmTaskCancelBtn").onclick=async()=>{
   if(fmActiveXhr){fmActiveXhr.abort();fmActiveXhr=null;toast("Upload cancelled");$("fmTaskCard").classList.add("hidden");return;}
   await fetch("/api/fs/task/cancel",{method:"POST"});toast("Cancelling...");
@@ -5874,7 +5874,7 @@ void handle_client(int fd) {
 
   if (method == "GET" && path == "/") {
     const size_t head_len = sizeof(kIndexHtmlHead) - 1;
-    const size_t script_len = sizeof(kIndexHtmlScript) - 1;
+    const size_t script_len = sizeof(kIndexHtmlScript) - 1; const size_t script_continuation_len = sizeof(kIndexHtmlScriptContinuation) - 1;
     const size_t script2_len = sizeof(kIndexHtmlScript2) - 1;
     const size_t script3_len = sizeof(kIndexHtmlScript3) - 1;
     char hdr[512];
@@ -5883,7 +5883,7 @@ void handle_client(int fd) {
         "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n"
         "Content-Length: %zu\r\nConnection: close\r\n"
         "Access-Control-Allow-Origin: *\r\n\r\n",
-        head_len + script_len + script2_len + script3_len);
+        head_len + script_len + script_continuation_len + script2_len + script3_len);
     if (n > 0) {
       (void)send(fd, hdr, static_cast<size_t>(n), 0);
     }
@@ -5898,7 +5898,7 @@ void handle_client(int fd) {
       return true;
     };
     if (send_chunk(kIndexHtmlHead, head_len) &&
-        send_chunk(kIndexHtmlScript, script_len) &&
+        send_chunk(kIndexHtmlScript, script_len) && send_chunk(kIndexHtmlScriptContinuation, script_continuation_len) &&
         send_chunk(kIndexHtmlScript2, script2_len)) {
       (void)send_chunk(kIndexHtmlScript3, script3_len);
     }
