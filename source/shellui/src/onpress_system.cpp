@@ -104,6 +104,59 @@ static OnPressResult id_custom_game_opts(OnPressContext &ctx) {
   return OnPressResult::Handled;
 }
 
+static OnPressResult id_performance_mode(OnPressContext &ctx) {
+  const bool enabled = value_as_int(ctx);
+  const bool current = ctx.pending.unlock_hfr_vrr &&
+                       ctx.pending.force_120hz &&
+                       ctx.pending.enable_fan_speed &&
+                       ctx.pending.fan_curve_enabled;
+  if (enabled == current)
+    return OnPressResult::EarlyReturn;
+
+  ctx.dirty = false;
+  ctx.pending.unlock_hfr_vrr = enabled;
+  ctx.pending.force_120hz = enabled;
+  ctx.pending.enable_fan_speed = enabled;
+  ctx.pending.fan_curve_enabled = enabled;
+  const auto diff = max::settings_diff_kv(ctx.baseline, ctx.pending);
+  if (diff.empty())
+    return OnPressResult::Consumed;
+
+  std::vector<std::pair<std::string, std::string>> pairs;
+  pairs.reserve(diff.size());
+  for (const auto &kv : diff)
+    pairs.emplace_back(kv.key, kv.value);
+
+  const std::string ctrl_id = ctx.id;
+  const bool launched = async_progress_run(
+      "Performance Mode", toolbox_i18n::tr("pkg.msg.wait"),
+      [pairs = std::move(pairs)](const AsyncProgressCallbacks &cb, uint64_t gen,
+                                 std::string &detail) -> bool {
+        cb.set_progress(gen, 40, {});
+        if (!IPC_Client::get_instance(false).update_settings(pairs)) {
+          detail = toolbox_i18n::tr("plugins.external.progress_failed");
+          return false;
+        }
+        return true;
+      },
+      [ctrl_id, enabled](bool ok, const std::string &) {
+        if (ok) {
+          apply_overlay_layout();
+          shellui_sync_runtime_settings(shellui_settings());
+          LOG_INFO("Performance Mode: %s", enabled ? "enabled" : "disabled");
+        } else {
+          LOG_ERROR("Failed to set Performance Mode (%s)",
+                    enabled ? "enabled" : "disabled");
+        }
+        plugin_progress_queue_element_reset(ctrl_id);
+      });
+  if (!launched) {
+    notify("%s", toolbox_i18n::tr("plugins.external.progress_failed"));
+    return OnPressResult::Consumed;
+  }
+  return OnPressResult::Consumed;
+}
+
 static OnPressResult id_unlock_hfr_vrr(OnPressContext &ctx) {
   const bool enabled = value_as_int(ctx);
   if (enabled == ctx.pending.unlock_hfr_vrr) {
@@ -312,6 +365,7 @@ static const OnPressExactEntry kExact[] = {
     {"id_app_jailbreak_enabled", id_app_jailbreak_enabled},
     {"id_debug_jb", id_debug_jb},
     {"id_custom_game_opts", id_custom_game_opts},
+    {"id_performance_mode", id_performance_mode},
     {"id_unlock_hfr_vrr", id_unlock_hfr_vrr},
     {"id_force_120hz", id_force_120hz},
     {"id_ui_lang", id_ui_lang},

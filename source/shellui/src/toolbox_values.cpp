@@ -10,6 +10,8 @@
 #include "shellui_payload_state.hpp"
 #include "shellui_state.hpp"
 #include "toolbox_i18n.hpp"
+#include "toolbox_helpers.hpp"
+#include "theme_manager.hpp"
 #include "dynamic_ui_runtime.hpp"
 #include "plugin_sprx_pages.hpp"
 
@@ -33,6 +35,14 @@ struct ExactValueEntry {
 
 const ExactValueEntry kExactValues[] = {
     {"id_lm_test", +[]() -> std::string { return "0"; }},
+    {"id_performance_mode",
+     +[]() -> std::string {
+       const auto &s = shellui_settings();
+       return bool_str(s.unlock_hfr_vrr && s.force_120hz &&
+                       s.enable_fan_speed && s.fan_curve_enabled);
+     }},
+    {"id_theme_profile",
+     +[]() -> std::string { return max::shellui::themes::current_profile_id(); }},
     {"id_start_opt",
      +[]() -> std::string {
        return int_str(shellui_settings().startup_open_after_load);
@@ -243,7 +253,7 @@ bool try_payload_control_value(const std::string &id, std::string &out) {
     out = bool_str(is_run
                        ? shellui_payload_resolve_recorded_pid(entry.tid.c_str(),
                                                               nullptr, 0) > 1
-                       : if_exists((entry.shellui_path + ".auto_start").c_str()));
+                       : toolbox::payload_auto_start_enabled(entry.shellui_path));
     return true;
   }
   return false;

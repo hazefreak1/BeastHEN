@@ -2,6 +2,7 @@
 #include "onpress.hpp"
 #include "overlay_runtime.hpp"
 #include "shellui_audio.hpp"
+#include "theme_manager.hpp"
 #include <cstdlib>
 #include <unistd.h>
 
@@ -274,6 +275,7 @@ static OnPressResult id_music_focus_bgm_mute(OnPressContext &ctx) {
 }
 
 static const OnPressExactEntry kExact[] = {
+    {"id_theme_profile", max::shellui::themes::apply_profile},
     {"id_overlay_enabled", id_overlay_enabled},
     {"id_overlay_background", id_overlay_background},
     {"id_overlay_gpu", id_overlay_gpu},

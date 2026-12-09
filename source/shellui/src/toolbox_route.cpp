@@ -29,6 +29,8 @@ RouteResult resolve_resource(const RouteInput &in) {
   out.flags.is_overlay_metrics = (in.resource == kOverlayMetricsXml);
   out.flags.is_overlay_metric =
       parse_overlay_metric_resource(in.resource, nullptr);
+  out.flags.is_theme_manager =
+      (in.resource == kThemeManagerXml || in.resource == "theme_manager.xml");
   out.flags.is_plugin_config =
       (max::plugins::find_by_config_xml_resource(in.resource) != nullptr) ||
       parse_external_plugin_config_resource(in.resource, nullptr);
@@ -71,6 +73,8 @@ RouteResult resolve_resource(const RouteInput &in) {
     out.page = Page::OverlayMetrics;
   } else if (out.flags.is_overlay_metric) {
     out.page = Page::OverlayMetricConfig;
+  } else if (out.flags.is_theme_manager) {
+    out.page = Page::ThemeManager;
   } else if (out.flags.is_plugins) {
     out.page = Page::Plugins;
   } else if (is_file_browser) {

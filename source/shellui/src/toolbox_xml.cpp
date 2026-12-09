@@ -56,7 +56,7 @@ std::string toolbox_val(const char* id, const char* fallback);
 /** Payload .elf only (MaxHEN no longer supports .plugin packages). */
 std::string payload_list_status(const PayloadEntry& entry) {
   const bool running = shellui_payload_is_running(entry.tid.c_str());
-  const bool auto_start = if_exists((entry.shellui_path + ".auto_start").c_str());
+  const bool auto_start = toolbox::payload_auto_start_enabled(entry.shellui_path);
   if (running && auto_start)
     return toolbox_i18n::tr("payload.status.running_autostart");
   if (running)
@@ -311,8 +311,8 @@ void generate_payload_config_xml(std::string& xml_buffer,
     xml_buffer = page.build();
   } else {
     const bool running = shellui_payload_is_running(found->tid.c_str());
-    const std::string auto_path = found->shellui_path + ".auto_start";
-    const bool auto_start = if_exists(auto_path.c_str());
+    const bool auto_start =
+        toolbox::payload_auto_start_enabled(found->shellui_path);
     max_payload_config_load(found->shellui_path.c_str(), &found->config);
     ps5ui::Page page("id_payload_config", found->name);
     page.label("id_payload_path", found->path)
@@ -948,7 +948,16 @@ void append_toolbox_network_group(ps5ui::Group& g) {
 }
 
 void append_toolbox_display_group(ps5ui::Group& g) {
-  g.group(
+  g.toggle("id_performance_mode", "Performance Mode",
+           toolbox_on("id_performance_mode"),
+           "HFR/VRR, 120-Hz-Ausgabe und dynamische Lüfterkurve gemeinsam schalten",
+           "Aktiviert vorhandene Beast-HEN-Optionen. Die Konsole muss 120 Hz/VRR unterstützen; die Lüftersteuerung kann hörbarer werden.",
+           kIconGame)
+      .link("id_theme_manager", "Beast HEN Theme Manager",
+            "theme_manager.xml",
+            "Profile für WebUI und HEN-Performance-Overlay auswählen",
+            kIconOverlay)
+      .group(
        "id_overlay_opts", toolbox_i18n::tr("overlay.group"),
        [](ps5ui::Group& o) {
          o.toggle("id_overlay_enabled", toolbox_i18n::tr("overlay.enabled"),

@@ -16,6 +16,7 @@
 #include "external_sprx_ui.hpp"
 #include "file_browser_ui.hpp"
 #include "folders.hpp"
+#include "theme_manager.hpp"
 #include <max/platform.h>
 #include <string>
 
@@ -150,6 +151,9 @@ uint64_t GetManifestResourceStream_Hook(uint64_t inst, MonoString *FileName) {
     generate_overlay_metric_xml(new_xml_string, metric_id);
     break;
   }
+  case toolbox::Page::ThemeManager:
+    max::shellui::themes::generate_manager_xml(new_xml_string);
+    break;
   case toolbox::Page::Plugins:
     generate_plugins_xml(new_xml_string);
     break;

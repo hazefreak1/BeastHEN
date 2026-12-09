@@ -126,10 +126,30 @@ static OnPressResult prefix_id_auto_payload(OnPressContext &ctx) {
     return OnPressResult::Consumed;
 
   const std::string auto_path = entry->shellui_path + ".auto_start";
+  const bool kraken_mount =
+      max_payload_is_kraken_mount_filename(entry->shellui_path.c_str());
+  const bool internal_kraken =
+      kraken_mount &&
+      max_payload_is_internal_payload_path(entry->shellui_path.c_str());
+  const std::string disabled_path =
+      entry->shellui_path + ".no_auto_start";
   LOG_DEBUG("Auto start path: %s", auto_path.c_str());
   if (!control_enabled(ctx.value)) {
-    unlink(auto_path.c_str());
+    if (internal_kraken) {
+      const int fd = open(disabled_path.c_str(), O_CREAT | O_WRONLY | O_TRUNC,
+                          0666);
+      if (fd < 0) {
+        notify("notify.payload.autostart_file");
+        return OnPressResult::Consumed;
+      }
+      close(fd);
+    }
+    (void)unlink(auto_path.c_str());
   } else {
+    if (kraken_mount && unlink(disabled_path.c_str()) != 0 && errno != ENOENT) {
+      notify("notify.payload.autostart_file");
+      return OnPressResult::Consumed;
+    }
     const int fd = open(auto_path.c_str(), O_CREAT | O_WRONLY | O_TRUNC, 0666);
     if (fd < 0)
       notify("notify.payload.autostart_file");
