@@ -25,7 +25,7 @@ usage() {
 Sync MaxHEN external dependencies.
 
 kstuff is not downloaded or embedded. Load it with the exploit host
-before sending MaxHEN.elf. This repository has no git submodules.
+before sending BeastHEN.elf. This repository has no git submodules.
 
 Runtime-only external dependency:
   elfldr @ 9021    https://github.com/ps5-payload-dev/elfldr

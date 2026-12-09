@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MaxHEN one-shot build pipeline
+# Beast HEN one-shot PS5 build pipeline
 #
 # Phases:
 #   1) configure (prospero-cmake / PS5 payload SDK)
@@ -7,7 +7,7 @@
 #   3) stage external dependencies (kstuff is not bundled)
 #   4) build daemon + util
 #   5) build bootstrapper  (-> bin/bootstrapper.elf + .lzma)
-#   6) build unpacker / MaxHEN.elf   (embeds bootstrapper.elf.lzma)
+#   6) build unpacker / BeastHEN.elf (embeds bootstrapper.elf.lzma)
 #
 # Usage:
 #   export PS5_PAYLOAD_SDK=/path/to/ps5-payload-sdk
@@ -47,7 +47,7 @@ die()  { printf '\033[1;31m[error]\033[0m %s\n' "$*" >&2; exit 1; }
 
 usage() {
   cat <<EOF
-MaxHEN build pipeline
+Beast HEN PS5 build pipeline
 
 Usage: $(basename "$0") [options]
 
@@ -62,7 +62,7 @@ Options:
   --cache-dir <path>   Download cache directory (default: <repo>/.cache/dependencies)
   --stub-missing       Create tiny placeholder ELFs if external blobs are missing
                        (links, but NOT for real hardware)
-  --skip-unpacker      Stop after bootstrapper (no MaxHEN.elf unpacker)
+  --skip-unpacker      Stop after bootstrapper (no BeastHEN.elf unpacker)
   --skip-dependency-sync
                        Do not call scripts/sync_dependencies.sh
   --force-dependency-sync
@@ -78,14 +78,14 @@ Environment:
 Third-party (pinned source under third_party/ + release fallbacks):
   See third_party/README.md and scripts/sync_dependencies.sh
 
-  kstuff is not bundled. Load the user's kstuff before MaxHEN.
+  kstuff is not bundled. Load the user's kstuff before Beast HEN.
   External elfldr @ 9021 is required for initial bootstrap but is not vendored.
-  MaxHEN embeds its private runtime loader as max_elfldr.elf @ 9020.
+  Beast HEN embeds its private runtime loader as max_elfldr.elf @ 9020.
 
   Removed: external elfldr.elf (9021), ps5debug, app-dumper, Byepervisor/hen, Discord RPC
 
 Built-in outputs (under <repo>/build/):
-  build/bin/*.elf           final ELFs (util, daemon, bootstrapper, MaxHEN, …)
+  build/bin/*.elf           final ELFs (util, daemon, bootstrapper, Beast HEN, …)
   build/lib/*.a             first-party static libs
   build/bin/shellui.elf     daemon embed input
 EOF
@@ -307,7 +307,7 @@ build_targets() {
 # Main pipeline
 # ---------------------------------------------------------------------------
 main() {
-  log "MaxHEN build"
+  log "Beast HEN build"
   echo "  ROOT     = ${ROOT}"
   echo "  SDK      = ${PS5_PAYLOAD_SDK}"
   echo "  BUILD    = ${BUILD}"
@@ -329,7 +329,7 @@ main() {
     log "Building bootstrapper + packed payload (--skip-unpacker)"
     build_targets bootstrapper_packed
   else
-    log "Building MaxHEN (${BUILD_TYPE})"
+    log "Building Beast HEN (${BUILD_TYPE})"
     cmake --build "${BUILD}" -j"${JOBS}"
   fi
 
@@ -340,8 +340,8 @@ main() {
   done
 
   if [[ "${SKIP_UNPACKER}" -eq 0 ]]; then
-    [[ -f "${BIN}/MaxHEN.elf" ]] || die "missing expected artifact: ${BIN}/MaxHEN.elf"
-    ok "final payload: ${BIN}/MaxHEN.elf"
+    [[ -f "${BIN}/BeastHEN.elf" ]] || die "missing expected artifact: ${BIN}/BeastHEN.elf"
+    ok "final payload: ${BIN}/BeastHEN.elf"
   fi
 
   log "Build finished"
