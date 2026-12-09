@@ -87,6 +87,7 @@ constexpr int kMaxActiveConns = 16;
 std::atomic<bool> g_running{false};
 std::atomic<int> g_listen_fd{-1};
 std::atomic<int> g_active_conns{0};
+std::mutex g_theme_prefs_mutex;
 std::time_t g_start_time = 0;
 pthread_t g_thread{};
 bool g_thread_started = false;
@@ -112,13 +113,14 @@ const char kIndexHtmlHead[] = R"HTML(<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>MaxHEN Studio • Remote PKG &amp; Control</title>
+<title>Beast HEN Studio • Remote PKG &amp; Control</title>
 <style>
 :root{
   --bg:#070b14;--panel:rgba(16,22,36,.84);--panel2:rgba(24,33,54,.72);--input:rgba(8,12,20,.8);
   --border:rgba(255,255,255,.10);--text:#eef2ff;--muted:#94a3b8;
   --accent:#38bdf8;--accent2:#818cf8;--glow1:rgba(56,189,248,.18);--glow2:rgba(129,140,248,.15);
   --ok:#22c55e;--warn:#f59e0b;--err:#ef4444;--pad:18px;--gap:16px;--rad:16px;
+  --ui-scale:1;--ui-font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;--layout-width:1200px;
 }
 [data-theme="ps5"]{--bg:#040919;--panel:rgba(10,20,46,.86);--panel2:rgba(17,32,68,.75);--accent:#0099ff;--accent2:#60a5fa;--glow1:rgba(0,153,255,.22);--glow2:rgba(96,165,250,.18);}
 [data-theme="crimson"]{--bg:#12070d;--panel:rgba(32,14,24,.86);--panel2:rgba(48,20,36,.74);--accent:#fb7185;--accent2:#f43f5e;--glow1:rgba(251,113,133,.20);--glow2:rgba(244,63,94,.16);}
@@ -131,6 +133,7 @@ const char kIndexHtmlHead[] = R"HTML(<!DOCTYPE html>
   --accent:#0284c7;--accent2:#6366f1;--glow1:rgba(2,132,199,.12);--glow2:rgba(99,102,241,.10);
 }
 [data-density="compact"]{--pad:12px;--gap:10px;--rad:12px;}
+[data-density="spacious"]{--pad:24px;--gap:22px;--rad:22px;}
 *{box-sizing:border-box}
 ::-webkit-scrollbar{width:7px;height:7px}
 ::-webkit-scrollbar-thumb{background:rgba(148,163,184,.28);border-radius:999px}
@@ -139,7 +142,7 @@ const char kIndexHtmlHead[] = R"HTML(<!DOCTYPE html>
 @keyframes pulseGlow{0%,100%{box-shadow:0 0 14px var(--glow1)}50%{box-shadow:0 0 26px var(--glow1),0 0 10px var(--glow2)}}
 body{
   margin:0;min-height:100vh;color:var(--text);transition:background .3s ease,color .25s ease;
-  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  font-family:var(--ui-font);zoom:var(--ui-scale);
   background:radial-gradient(1200px 600px at 10% -10%,var(--glow1),transparent 60%),
              radial-gradient(900px 500px at 95% 0%,var(--glow2),transparent 55%),
              linear-gradient(rgba(255,255,255,.02) 1px,transparent 1px),
@@ -147,7 +150,9 @@ body{
              var(--bg);
   background-size:auto,auto,36px 36px,36px 36px,auto;
 }
-.wrap{max-width:1200px;margin:0 auto;padding:20px 16px 52px}
+.wrap{max-width:var(--layout-width);margin:0 auto;padding:20px 16px 52px}
+html[data-backdrop="plain"] body{background:var(--bg);background-size:auto}
+html[data-backdrop="glow"] body{background:radial-gradient(1100px 600px at 10% -10%,var(--glow1),transparent 62%),radial-gradient(900px 500px at 95% 0%,var(--glow2),transparent 58%),var(--bg);background-size:auto}
 .top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
 .brand{display:flex;align-items:center;gap:12px}
 .logo{
@@ -232,6 +237,9 @@ input[type=text]:focus,input[type=url]:focus{border-color:var(--accent);box-shad
 .theme-card:hover{transform:translateY(-2px);border-color:var(--accent)}
 .theme-card.active{border-color:var(--accent);box-shadow:0 4px 16px var(--glow1)}
 .theme-dot{width:22px;height:22px;border-radius:999px;flex-shrink:0}
+.theme-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.theme-field{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted)}
+.theme-field input[type=color]{width:100%;height:38px;padding:3px;border:1px solid var(--border);border-radius:9px;background:var(--input);cursor:pointer}
 .switch{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border);font-size:13px}
 .switch:last-child{border-bottom:0}
 .swatches{display:flex;gap:10px;flex-wrap:wrap}
@@ -281,9 +289,9 @@ input[type=text]:focus,input[type=url]:focus{border-color:var(--accent);box-shad
 <div class="wrap">
   <div class="top">
     <div class="brand">
-      <div class="logo">M</div>
+      <div class="logo">B</div>
       <div>
-        <div class="title">MaxHEN Studio</div>
+        <div class="title">Beast HEN Studio</div>
         <div class="sub" id="subInfo">PS5 Remote PKG Installer &amp; Live Customizer</div>
       </div>
     </div>
@@ -628,7 +636,7 @@ input[type=text]:focus,input[type=url]:focus{border-color:var(--accent);box-shad
           <button class="btn sec" id="rmEqToggleBtn" title="Equalizer">🎛️ EQ</button>
           <button class="btn sec" id="rmSleepBtn" title="Sleep Timer">⏲️ Off</button>
           <button class="btn sec" id="rmMuteBtn" title="Mute / Unmute Music">🔊</button>
-          <button class="btn sec" id="rmBgmMuteBtn" title="Mute / Unmute PS5/PS4 Home &amp; Game BGM">🔇 Mute BGM</button>
+          <button class="btn sec" id="rmBgmMuteBtn" title="Mute / Unmute PS5 Home &amp; Game BGM">🔇 Mute BGM</button>
         </div>
         <div class="row" style="gap:10px">
           <span class="sub">🔊 PS5 Vol</span>
@@ -718,7 +726,7 @@ input[type=text]:focus,input[type=url]:focus{border-color:var(--accent);box-shad
       <div class="row" style="margin-bottom:14px">
         <input id="notifyMsgInput" type="text" placeholder="Send PS5 on-screen notification..." style="padding:6px 10px;font-size:12px">
         <button class="btn sec" style="font-size:12px" id="notifySendBtn">🔔 Notify TV</button>
-        <button class="btn danger" style="font-size:12px" id="shutdownStackBtn">⏻ Stop MaxHEN</button>
+        <button class="btn danger" style="font-size:12px" id="shutdownStackBtn">⏻ Stop Beast HEN</button>
       </div>
       <div id="elfDropZone" class="drop" style="padding:14px;margin-bottom:8px">
         ⚡ Drop any <b>.elf</b> / <b>.bin</b> payload here to upload &amp; inject immediately
@@ -776,7 +784,7 @@ input[type=text]:focus,input[type=url]:focus{border-color:var(--accent);box-shad
 
   <div id="tab-cfg" class="grid hidden">
     <div class="card">
-      <h2>Live MaxHEN Settings (config.ini)</h2>
+      <h2>Live Beast HEN Settings (config.ini)</h2>
       <div class="switch">
         <span>Manual Fan Control</span>
         <input type="checkbox" id="cfgFanEn">
@@ -841,7 +849,7 @@ input[type=text]:focus,input[type=url]:focus{border-color:var(--accent);box-shad
         </div>
       </div>
       <div style="margin:10px 0;padding:10px;border-radius:10px;background:var(--panel2);border:1px solid var(--border)">
-        <div style="font-weight:700;font-size:13px;margin-bottom:6px">🧰 Services &amp; QoL (PS4 &amp; PS5)</div>
+        <div style="font-weight:700;font-size:13px;margin-bottom:6px">🧰 Services &amp; QoL (PS5)</div>
         <div class="switch"><span>Auto-Delete Staged PKG After Install</span><input type="checkbox" id="cfgPkgDelAfter"></div>
         <div class="switch"><span>Auto-Close Disc Player</span><input type="checkbox" id="cfgDiscClose"></div>
         <div class="switch"><span>Auto-Eject Disc</span><input type="checkbox" id="cfgDiscEject"></div>
@@ -856,17 +864,21 @@ input[type=text]:focus,input[type=url]:focus{border-color:var(--accent);box-shad
       </div>
       <div style="margin:10px 0;padding:10px;border-radius:10px;background:var(--panel2);border:1px solid var(--border);font-size:11px;line-height:1.5;color:var(--muted)">
         <div style="font-weight:700;font-size:12px;color:var(--text);margin-bottom:4px">★ Credits &amp; Open-Source References</div>
-        <div><b>MaxHEN (PS5 &amp; PS4)</b> by <b>Ezio/Ramesh</b></div>
+        <div><b>Beast HEN (PS5 only)</b>, based on the GPLv3-licensed MaxHEN codebase by <b>Ezio/Ramesh</b></div>
         <div><b>Credits:</b> ItsJokerZz (nexHEN), LightningMods (etaHEN), SiSTRo (GoldHEN), John Tornblom, EchoStretch, Specter, Sleirsgoevy, earthonion, OSM (Master Odin), Flatz, qwertyoruiopz, fail0verflow, Kiwidog, ChendoChap, Drakmor, Buzzer-re, Znullptr, Al-Azif, BestPig, Sonic-Iso, zecoxao, SocraticBliss, Biorn1950, idc, Joonie, Vortex, red_prig, Kernel Panic, TheMagicalBlob, illusionyy, Bucanero &amp; community testers.</div>
         <div><b>References:</b> nexHEN, etaHEN (+ forks), OpenGoldHEN / GoldHEN, PS4-HEN, Orbis Toolbox, kstuff, NineS, OpenOrbis, PS4/PS5 Payload SDK, elfldr, MinHook, cJSON, TinyXML-2, psdevwiki.com.</div>
       </div>
       <div class="row" style="margin-top:14px;justify-content:space-between;flex-wrap:wrap">
         <div class="row">
-          <button class="btn sec" id="updCheckBtn">🔄 Check MaxHEN Update</button>
+          <button class="btn sec" id="updCheckBtn">🔄 Check Beast HEN Update</button>
           <span class="sub" id="updStatus"></span>
         </div>
         <button class="btn" id="saveCfgBtn">Save Settings</button>
       </div>
+      <label class="switch" style="margin-top:10px">
+        <span>Auto-stage verified Beast HEN updates when this WebUI opens</span>
+        <input type="checkbox" id="updAutoToggle" checked>
+      </label>
     </div>
     <div class="card">
       <h2>
@@ -896,11 +908,59 @@ input[type=text]:focus,input[type=url]:focus{border-color:var(--accent);box-shad
           <div class="theme-card" data-t="light"><span class="theme-dot" style="background:linear-gradient(135deg,#e2e8f0,#0284c7)"></span>Light Frost</div>
         </div>
       </div>
+      <div style="border-top:1px solid var(--border);padding-top:14px;margin-top:8px">
+        <div style="font-size:13px;font-weight:600;margin-bottom:6px">My Themes</div>
+        <div class="theme-grid" id="customThemeGrid"></div>
+        <div class="sub" id="themeEmptyHint" style="margin-top:8px">Create color and layout profiles. Beast HEN stores them on the console so connected browsers can share them.</div>
+        <div style="font-size:13px;font-weight:600;margin-top:18px">Theme Editor</div>
+        <label class="theme-field" style="margin-top:8px">Theme name
+          <input id="themeName" type="text" maxlength="32" placeholder="My Beast Theme">
+        </label>
+        <div class="theme-fields">
+          <label class="theme-field">Background <input id="themeBg" type="color" value="#070b14"></label>
+          <label class="theme-field">Cards <input id="themePanel" type="color" value="#101624"></label>
+          <label class="theme-field">Accent <input id="themeAccent" type="color" value="#38bdf8"></label>
+          <label class="theme-field">Second accent <input id="themeAccent2" type="color" value="#818cf8"></label>
+          <label class="theme-field">Text <input id="themeText" type="color" value="#eef2ff"></label>
+        </div>
+        <div class="theme-fields">
+          <label class="theme-field">Corner roundness <span id="themeRadiusValue">16 px</span>
+            <input id="themeRadius" type="range" min="0" max="28" step="2" value="16">
+          </label>
+          <label class="theme-field">UI scale <span id="themeScaleValue">100%</span>
+            <input id="themeScale" type="range" min="85" max="125" step="5" value="100">
+          </label>
+          <label class="theme-field">Content width <span id="themeWidthValue">1200 px</span>
+            <input id="themeWidth" type="range" min="800" max="1800" step="50" value="1200">
+          </label>
+          <label class="theme-field">Font
+            <select id="themeFont" style="padding:8px 10px">
+              <option value="system">System</option><option value="arial">Arial</option>
+              <option value="serif">Serif</option><option value="mono">Monospace</option>
+            </select>
+          </label>
+          <label class="theme-field">Background style
+            <select id="themeBackdrop" style="padding:8px 10px">
+              <option value="grid">Grid glow</option><option value="glow">Soft glow</option><option value="plain">Plain</option>
+            </select>
+          </label>
+        </div>
+        <div class="row">
+          <button class="btn" id="themeSaveBtn" type="button">Save as new theme</button>
+          <button class="btn sec" id="themeUpdateBtn" type="button" disabled>Update selected</button>
+          <button class="btn sec" id="themeExportBtn" type="button">Export JSON</button>
+          <button class="btn sec" id="themeImportBtn" type="button">Import JSON</button>
+          <button class="btn danger" id="themeDeleteBtn" type="button" disabled>Delete selected</button>
+          <input id="themeImportFile" type="file" accept="application/json,.json" style="display:none">
+        </div>
+        <div class="sub" id="themeStudioStatus" style="margin-top:8px">Choose colors and layout options, then save them as a theme. Imported profiles use validated settings only and cannot run code.</div>
+      </div>
       <div class="switch">
         <span>Card Density</span>
         <select id="densitySel" style="padding:6px 10px;border-radius:8px">
           <option value="comfortable">Comfortable</option>
           <option value="compact">Compact</option>
+          <option value="spacious">Spacious</option>
         </select>
       </div>
     </div>
@@ -1026,16 +1086,237 @@ const $=id=>document.getElementById(id);
 const escHtml=s=>String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 function toast(msg){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._tm);t._tm=setTimeout(()=>t.style.display="none",3500);}
 function fmtBytes(b){if(!b)return"0 B";const u=["B","KB","MB","GB","TB"];const i=Math.min(u.length-1,Math.floor(Math.log(b)/Math.log(1024)));return(b/Math.pow(1024,i)).toFixed(i>1?2:0)+" "+u[i];}
+const BEAST_THEME_KEY="beasthen_custom_themes_v1";
+const BEAST_THEME_LIMIT=12;
+const BEAST_THEME_COLORS=["bg","panel","accent","accent2","text"];
+let beastThemes=[];
+function themeValidColor(value){return typeof value==="string"&&/^#[0-9a-f]{6}$/i.test(value);}
+function themeNormalize(raw,id){
+  if(!raw||typeof raw!=="object"||!raw.palette||typeof raw.palette!=="object")return null;
+  const palette={};
+  for(const key of BEAST_THEME_COLORS){
+    const value=raw.palette[key];if(!themeValidColor(value))return null;
+    palette[key]=value.toLowerCase();
+  }
+  const src=raw.layout&&typeof raw.layout==="object"?raw.layout:{};
+  const layoutNumber=(key,min,max,step,fallback)=>{
+    if(src[key]===undefined)return fallback;
+    const n=Number(src[key]);return Number.isInteger(n)&&n>=min&&n<=max&&(n-min)%step===0?n:null;
+  };
+  const density=["comfortable","compact","spacious"].includes(src.density)?src.density:"comfortable";
+  const font=["system","arial","serif","mono"].includes(src.font)?src.font:"system";
+  const backdrop=["grid","glow","plain"].includes(src.backdrop)?src.backdrop:"grid";
+  const radius=layoutNumber("radius",0,28,2,16),scale=layoutNumber("scale",85,125,5,100),width=layoutNumber("width",800,1800,50,1200);
+  if(radius===null||scale===null||width===null)return null;
+  const name=String(raw.name||"").trim().slice(0,32);
+  if(!name)return null;
+  return{id:id||String(raw.id||""),name,palette,layout:{density,font,backdrop,radius,scale,width}};
+}
+function themeNewId(){return"custom-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7);}
+function themeStore(){
+  try{
+    localStorage.setItem(BEAST_THEME_KEY,JSON.stringify(beastThemes));
+    const selected=localStorage.getItem("oh_theme")||"cyan";
+    const active=beastThemes.find(t=>t.id===selected);
+    const density=active?active.layout.density:(localStorage.getItem("oh_density")||"comfortable");
+    fetch("/api/ui/themes",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({themes:beastThemes,selected,density})})
+      .then(r=>r.json()).then(d=>{if(!d.ok)$("themeStudioStatus").textContent="Saved in this browser; console sync failed.";})
+      .catch(()=>{$("themeStudioStatus").textContent="Saved in this browser; console sync unavailable.";});
+    return true;
+  }
+  catch{toast("Could not save themes in this browser");return false;}
+}
+function themeLoad(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(BEAST_THEME_KEY)||"[]");
+    if(!Array.isArray(saved))return;
+    const seen=new Set();
+    beastThemes=saved.slice(0,BEAST_THEME_LIMIT).map(t=>{
+      const clean=themeNormalize(t);
+      if(!clean||!/^custom-[a-z0-9-]{1,48}$/i.test(clean.id)||seen.has(clean.id))return null;
+      seen.add(clean.id);return clean;
+    }).filter(Boolean);
+  }catch{beastThemes=[];}
+}
+async function themeSyncFromSystem(){
+  try{
+    const response=await fetch("/api/ui/themes",{cache:"no-store"}),data=await response.json();
+    if(!data.ok||!Array.isArray(data.themes))return;
+    if(data.themes.length){
+      const seen=new Set();
+      beastThemes=data.themes.slice(0,BEAST_THEME_LIMIT).map(t=>{
+        const clean=themeNormalize(t);
+        if(!clean||!/^custom-[a-z0-9-]{1,48}$/i.test(clean.id)||seen.has(clean.id))return null;
+        seen.add(clean.id);return clean;
+      }).filter(Boolean);
+      localStorage.setItem(BEAST_THEME_KEY,JSON.stringify(beastThemes));
+    }
+    if(data.stored){
+      if(typeof data.selected==="string"&&data.selected)localStorage.setItem("oh_theme",data.selected);
+      if(["comfortable","compact","spacious"].includes(data.density))localStorage.setItem("oh_density",data.density);
+    }
+    themeRenderChoices();applyPrefs();
+    const active=beastThemes.find(t=>t.id===localStorage.getItem("oh_theme"));
+    if(active)themeSetEditor(active.palette,active.name,active.layout);
+    if(!data.themes.length)themeStore();
+  }catch{}
+}
+function themeHexRgba(hex,alpha){
+  const n=parseInt(hex.slice(1),16);
+  return`rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${alpha})`;
+}
+function themeClearInline(){
+  for(const name of ["--bg","--panel","--panel2","--input","--border","--text","--muted","--accent","--accent2","--glow1","--glow2","--rad","--ui-scale","--ui-font","--layout-width"])
+    document.documentElement.style.removeProperty(name);
+}
+function themeApplyPalette(p,l){
+  if(!p)return;
+  l=l||{density:"comfortable",font:"system",backdrop:"grid",radius:16,scale:100,width:1200};
+  const root=document.documentElement;
+  root.dataset.theme="custom";
+  root.dataset.density=l.density;root.dataset.backdrop=l.backdrop;
+  root.style.setProperty("--bg",p.bg);
+  root.style.setProperty("--panel",themeHexRgba(p.panel,.88));
+  root.style.setProperty("--panel2",themeHexRgba(p.panel,.72));
+  root.style.setProperty("--input",themeHexRgba(p.bg,.88));
+  root.style.setProperty("--border",themeHexRgba(p.text,.13));
+  root.style.setProperty("--text",p.text);
+  root.style.setProperty("--muted",themeHexRgba(p.text,.66));
+  root.style.setProperty("--accent",p.accent);
+  root.style.setProperty("--accent2",p.accent2);
+  root.style.setProperty("--glow1",themeHexRgba(p.accent,.20));
+  root.style.setProperty("--glow2",themeHexRgba(p.accent2,.16));
+  root.style.setProperty("--rad",l.radius+"px");
+  root.style.setProperty("--ui-scale",String(l.scale/100));
+  root.style.setProperty("--layout-width",l.width+"px");
+  const fonts={system:'-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif',arial:'Arial,sans-serif',serif:'Georgia,"Times New Roman",serif',mono:'ui-monospace,SFMono-Regular,Consolas,monospace'};
+  root.style.setProperty("--ui-font",fonts[l.font]||fonts.system);
+}
+function themeSetEditor(p,name,l){
+  if(!p)return;
+  l=l||{density:"comfortable",font:"system",backdrop:"grid",radius:16,scale:100,width:1200};
+  $("themeName").value=name||"";
+  $("themeBg").value=p.bg;$("themePanel").value=p.panel;
+  $("themeAccent").value=p.accent;$("themeAccent2").value=p.accent2;
+  $("themeText").value=p.text;
+  $("themeRadius").value=l.radius;$("themeRadiusValue").textContent=l.radius+" px";
+  $("themeScale").value=l.scale;$("themeScaleValue").textContent=l.scale+"%";
+  $("themeWidth").value=l.width;$("themeWidthValue").textContent=l.width+" px";
+  $("themeFont").value=l.font;$("themeBackdrop").value=l.backdrop;
+}
+function themeEditorPalette(){return{
+  bg:$("themeBg").value,panel:$("themePanel").value,
+  accent:$("themeAccent").value,accent2:$("themeAccent2").value,
+  text:$("themeText").value
+};}
+function themeEditorLayout(){return{
+  density:$("densitySel").value,font:$("themeFont").value,backdrop:$("themeBackdrop").value,
+  radius:Number($("themeRadius").value),scale:Number($("themeScale").value),width:Number($("themeWidth").value)
+};}
+function themeDraft(){
+  return themeNormalize({name:$("themeName").value,layout:themeEditorLayout(),palette:themeEditorPalette()});
+}
+function themePreview(){
+  const l=themeEditorLayout();
+  $("themeRadiusValue").textContent=l.radius+" px";
+  $("themeScaleValue").textContent=l.scale+"%";
+  $("themeWidthValue").textContent=l.width+" px";
+  themeApplyPalette(themeEditorPalette(),l);
+}
+function themeRenderChoices(){
+  const grid=$("customThemeGrid"),sel=$("quickTheme"),old=sel.value;
+  grid.replaceChildren();
+  sel.querySelectorAll("option[data-custom-theme]").forEach(o=>o.remove());
+  for(const t of beastThemes){
+    const card=document.createElement("button");card.type="button";card.className="theme-card";
+    card.dataset.t=t.id;card.style.width="100%";card.style.textAlign="left";
+    const dot=document.createElement("span");dot.className="theme-dot";
+    dot.style.background=`linear-gradient(135deg,${t.palette.accent},${t.palette.accent2})`;
+    const label=document.createElement("span");label.textContent=t.name;
+    card.append(dot,label);card.onclick=()=>themeSelect(t.id);grid.append(card);
+    const option=document.createElement("option");option.value=t.id;option.textContent="✨ "+t.name;
+    option.dataset.customTheme="1";sel.append(option);
+  }
+  $("themeEmptyHint").style.display=beastThemes.length?"none":"block";
+  if(old&&Array.from(sel.options).some(o=>o.value===old))sel.value=old;
+}
+function themeSelect(value){
+  localStorage.setItem("oh_theme",value);applyPrefs();
+  themeStore();
+  const custom=beastThemes.find(t=>t.id===value);
+  if(custom)themeSetEditor(custom.palette,custom.name,custom.layout);
+  $("themeStudioStatus").textContent=custom?"Selected: "+custom.name:"Preset selected. Create a custom profile below if you want to keep your own colors.";
+}
 function applyPrefs(){
-  const th=localStorage.getItem("oh_theme")||"cyan";
-  const dn=localStorage.getItem("oh_density")||"comfortable";
-  document.documentElement.dataset.theme=th;
+  let th=localStorage.getItem("oh_theme")||"cyan";
+  const custom=beastThemes.find(t=>t.id===th);
+  if(th.startsWith("custom-")&&!custom){th="cyan";localStorage.setItem("oh_theme",th);}
+  const dn=custom?custom.layout.density:(localStorage.getItem("oh_density")||"comfortable");
+  if(custom)themeApplyPalette(custom.palette,custom.layout);
+  else{themeClearInline();document.documentElement.dataset.theme=th;document.documentElement.dataset.backdrop="grid";}
   document.documentElement.dataset.density=dn;
   $("densitySel").value=dn;
   $("quickTheme").value=th;
   document.querySelectorAll(".theme-card").forEach(s=>s.classList.toggle("active",s.dataset.t===th));
+  $("themeUpdateBtn").disabled=!custom;
+  $("themeDeleteBtn").disabled=!custom;
+  $("themeExportBtn").disabled=!custom;
 }
-$("quickTheme").onchange=()=>{localStorage.setItem("oh_theme",$("quickTheme").value);applyPrefs();};
+$("quickTheme").onchange=()=>themeSelect($("quickTheme").value);
+themeLoad();themeRenderChoices();
+for(const id of ["themeBg","themePanel","themeAccent","themeAccent2","themeText"])
+  $(id).oninput=themePreview;
+for(const id of ["themeRadius","themeScale","themeWidth"])
+  $(id).oninput=themePreview;
+$("themeFont").onchange=themePreview;$("themeBackdrop").onchange=themePreview;
+$("themeSaveBtn").onclick=()=>{
+  if(beastThemes.length>=BEAST_THEME_LIMIT){toast("Theme limit reached (12)");return;}
+  const draft=themeDraft();if(!draft){toast("Enter a name and valid colors");return;}
+  draft.id=themeNewId();beastThemes.push(draft);
+  themeRenderChoices();themeSelect(draft.id);$("themeStudioStatus").textContent="Saved custom theme: "+draft.name;
+};
+$("themeUpdateBtn").onclick=()=>{
+  const id=localStorage.getItem("oh_theme"),index=beastThemes.findIndex(t=>t.id===id);
+  const draft=themeDraft();if(index<0||!draft){toast("Select a custom theme and enter a valid name");return;}
+  draft.id=id;beastThemes[index]=draft;
+  themeRenderChoices();themeSelect(id);$("themeStudioStatus").textContent="Updated custom theme: "+draft.name;
+};
+$("themeDeleteBtn").onclick=()=>{
+  const id=localStorage.getItem("oh_theme"),item=beastThemes.find(t=>t.id===id);
+  if(!item||!confirm("Delete theme "+item.name+"?"))return;
+  beastThemes=beastThemes.filter(t=>t.id!==id);localStorage.setItem("oh_theme","cyan");themeStore();
+  themeRenderChoices();applyPrefs();$("themeStudioStatus").textContent="Theme deleted.";
+};
+$("themeExportBtn").onclick=()=>{
+  const draft=themeDraft();if(!draft){toast("Enter valid theme details first");return;}
+  const blob=new Blob([JSON.stringify({schema:1,name:draft.name,palette:draft.palette,layout:draft.layout},null,2)],{type:"application/json"});
+  const url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download="beasthen-theme-"+draft.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")+".json";
+  a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+$("themeImportBtn").onclick=()=>$("themeImportFile").click();
+$("themeImportFile").onchange=()=>{
+  const file=$("themeImportFile").files&&$("themeImportFile").files[0];if(!file)return;
+  if(file.size>65536){toast("Theme JSON is too large (max 64 KB)");$("themeImportFile").value="";return;}
+  const reader=new FileReader();reader.onload=()=>{
+    try{
+      const parsed=JSON.parse(String(reader.result||"{}"));
+      const raw=Array.isArray(parsed)?parsed[0]:(parsed.theme||parsed);
+      const draft=themeNormalize(raw);if(!draft)throw new Error("Invalid theme colors or name");
+      if(beastThemes.length>=BEAST_THEME_LIMIT)throw new Error("Theme limit reached (12)");
+      draft.id=themeNewId();beastThemes.push(draft);
+      themeRenderChoices();themeSelect(draft.id);$("themeStudioStatus").textContent="Imported theme: "+draft.name;
+    }catch(e){toast("Theme import failed: "+(e.message||"invalid JSON"));}
+    $("themeImportFile").value="";
+  };reader.readAsText(file);
+};
+$("themeSaveBtn").setAttribute("type","button");
+$("themeUpdateBtn").setAttribute("type","button");
+$("themeExportBtn").setAttribute("type","button");
+$("themeImportBtn").setAttribute("type","button");
+$("themeDeleteBtn").setAttribute("type","button");
+applyPrefs();
+themeSyncFromSystem();
 document.querySelectorAll(".tab").forEach(btn=>btn.onclick=()=>{
   document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b===btn));
   ["pkg","fm","games","media","music","cheats","tools","logs","cfg","ui"].forEach(k=>$("tab-"+k).classList.toggle("hidden",btn.dataset.tab!==k));
@@ -1050,8 +1331,12 @@ document.querySelectorAll(".tab").forEach(btn=>btn.onclick=()=>{
   if(btn.dataset.tab==="logs")logsLoadList();
   if(btn.dataset.tab==="cfg")rawCfgLoad();
 });
-document.querySelectorAll(".theme-card").forEach(s=>s.onclick=()=>{localStorage.setItem("oh_theme",s.dataset.t);applyPrefs();});
-$("densitySel").onchange=()=>{localStorage.setItem("oh_density",$("densitySel").value);applyPrefs();};
+document.querySelectorAll("#swatches .theme-card").forEach(s=>s.onclick=()=>themeSelect(s.dataset.t));
+$("densitySel").onchange=()=>{
+  const custom=beastThemes.find(t=>t.id===localStorage.getItem("oh_theme"));
+  if(custom){custom.layout.density=$("densitySel").value;themeStore();themeApplyPalette(custom.palette,custom.layout);}
+  else{localStorage.setItem("oh_density",$("densitySel").value);applyPrefs();themeStore();}
+};
 $("cfgFanTemp").oninput=()=>$("fanVal").textContent=$("cfgFanTemp").value;
 $("cfgOvX").oninput=()=>$("ovXVal").textContent=$("cfgOvX").value;
 $("cfgOvY").oninput=()=>$("ovYVal").textContent=$("cfgOvY").value;
@@ -1181,7 +1466,7 @@ async function refresh(){
   try{
     const res=await fetch("/api/info");const d=await res.json();
     const up=d.uptimeSec||0;const upStr=Math.floor(up/3600)+"h "+Math.floor((up%3600)/60)+"m";
-    $("subInfo").textContent=`MaxHEN ${d.version} • FW ${d.fw} • Up ${upStr} • PID ${d.daemonPid||"--"}`;
+    $("subInfo").textContent=`Beast HEN ${d.version} • FW ${d.fw} • Up ${upStr} • PID ${d.daemonPid||"--"}`;
     $("gameState").textContent=d.gameTid?(d.gameTid+(d.fpsValid?` • ${d.fps} FPS`:"")):"Home";
     $("procMetaLine").textContent=d.gameTid?`Active Game: ${d.gameTid} (PID ${d.gamePid})`:"Active Game: Home / None";
     $("tempState").textContent=(d.cpuTemp||d.socTemp)?`${d.cpuTemp}°C / ${d.socTemp}°C`:"--";
@@ -2286,7 +2571,7 @@ document.addEventListener("keydown",e=>{
 });
 
 $("shutdownStackBtn").onclick=async()=>{
-  if(!confirm("Stop MaxHEN daemon and restart ShellUI?"))return;
+  if(!confirm("Stop Beast HEN daemon and restart ShellUI?"))return;
   const r=await fetch("/api/system/shutdown_stack",{method:"POST"});const d=await r.json();
   toast(d.message||"Shutting down...");
 };
@@ -2783,7 +3068,7 @@ async function rmPlayIdx(i){
     $("rmMeta").textContent=`${tm.artist?tm.artist+" · ":""}${tm.album} · ${tm.fmt} · ${fmtBytes(f.size)}`;
     rmSetArt(tm.artUrl||rmFolderArt.get(tm.folder)||"");
     if("mediaSession" in navigator){
-      try{navigator.mediaSession.metadata=new MediaMetadata({title:tm.title,artist:tm.artist||"MaxHEN Studio",album:tm.album,artwork:tm.artUrl?[{src:tm.artUrl}]:[]});}catch{}
+      try{navigator.mediaSession.metadata=new MediaMetadata({title:tm.title,artist:tm.artist||"Beast HEN Studio",album:tm.album,artwork:tm.artUrl?[{src:tm.artUrl}]:[]});}catch{}
     }
   });
   $("rmState").textContent="Decoding...";
@@ -3376,34 +3661,58 @@ window.memNext=async(cmp)=>{
 };
 
 /* ---- Self-Updater ---- */
-$("updCheckBtn").onclick=async()=>{
-  $("updStatus").textContent="Checking GitHub...";
+function offerBeastApply(){
+  if($("updApplyBtn"))return;
+  const ab=document.createElement("button");ab.id="updApplyBtn";ab.className="btn sec";ab.style.cssText="padding:4px 9px;font-size:11px;margin-left:6px";ab.textContent="Apply & Relaunch Now";
+  ab.onclick=async()=>{
+    ab.disabled=true;ab.textContent="Relaunching...";
+    const ar=await fetch("/api/system/apply_update",{method:"POST"});
+    const ad=await ar.json();toast(ad.ok?"Beast HEN relaunching! Refresh in ~10s":(ad.message||"Relaunch failed"));
+    ab.textContent=ad.ok?"Relaunching...":"Retry Relaunch";ab.disabled=false;
+  };
+  $("updStatus").append(ab);
+}
+async function checkBeastUpdate(autoStage=false){
+  $("updStatus").textContent="Checking Beast HEN releases...";
   try{
     const r=await fetch("/api/system/check_update");const d=await r.json();
     if(!d.ok){$("updStatus").textContent=d.message||"Check failed";return;}
-    $("updStatus").innerHTML=`Current: <b>${escHtml(d.current)}</b> • Latest: <b>${escHtml(d.latest)}</b> `;
-    if(d.download_url&&d.latest&&d.latest!==d.current){
-      const b=document.createElement("button");b.className="btn";b.style.cssText="padding:4px 9px;font-size:11px;margin-left:6px";b.textContent="Download Update";
-      b.onclick=async()=>{
-        b.disabled=true;b.textContent="Downloading...";
-        const dr=await fetch("/api/system/download_update",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:d.download_url})});
-        const dd=await dr.json();toast(dd.ok?"Updated & synced to Payload Manager!":(dd.message||"Download failed"));
-        b.textContent=dd.ok?"Synced!":"Retry";b.disabled=false;
-        if(dd.ok&&!$("updApplyBtn")){
-          const ab=document.createElement("button");ab.id="updApplyBtn";ab.className="btn sec";ab.style.cssText="padding:4px 9px;font-size:11px;margin-left:6px";ab.textContent="Apply & Relaunch Now";
-          ab.onclick=async()=>{
-            ab.disabled=true;ab.textContent="Relaunching...";
-            const ar=await fetch("/api/system/apply_update",{method:"POST"});
-            const ad=await ar.json();toast(ad.ok?"MaxHEN relaunching! Refresh in ~10s":(ad.message||"Relaunch failed"));
-            ab.textContent=ad.ok?"Relaunching...":"Retry Relaunch";ab.disabled=false;
-          };
-          $("updStatus").append(ab);
-        }
-      };
-      $("updStatus").append(b);
+    $("updStatus").innerHTML=`Current: <b>${escHtml(d.current)}</b> • Latest: <b>${escHtml(d.latest)}</b>`;
+    if(!d.latest||d.latest===d.current)return;
+    if(!d.download_url||!d.sha256){
+      $("updStatus").append(" • Missing verified asset checksum; update blocked");
+      return;
     }
+    if(autoStage){
+      $("updStatus").append(" • Downloading and verifying...");
+      const dr=await fetch("/api/system/download_update",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:d.download_url,sha256:d.sha256})});
+      const dd=await dr.json();
+      if(dd.ok){
+        $("updStatus").append(" • Verified update staged for the next launch");
+        toast("Beast HEN update verified and staged");
+        offerBeastApply();
+      }else{
+        $("updStatus").append(" • "+escHtml(dd.message||"Download failed"));
+      }
+      return;
+    }
+    const b=document.createElement("button");b.className="btn";b.style.cssText="padding:4px 9px;font-size:11px;margin-left:6px";b.textContent="Download Update";
+    b.onclick=async()=>{
+      b.disabled=true;b.textContent="Downloading...";
+      const dr=await fetch("/api/system/download_update",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:d.download_url,sha256:d.sha256})});
+      const dd=await dr.json();toast(dd.ok?"SHA-256 verified; update staged for the next launch":(dd.message||"Download failed"));
+      b.textContent=dd.ok?"Verified and staged":"Retry";b.disabled=false;
+      if(dd.ok)offerBeastApply();
+    };
+    $("updStatus").append(b);
   }catch{$("updStatus").textContent="Update check failed";}
-};
+}
+const updAutoToggle=$("updAutoToggle");
+const updAutoKey="beasthen_auto_stage_updates";
+updAutoToggle.checked=localStorage.getItem(updAutoKey)!=="0";
+updAutoToggle.onchange=()=>localStorage.setItem(updAutoKey,updAutoToggle.checked?"1":"0");
+$("updCheckBtn").onclick=()=>checkBeastUpdate(false);
+if(updAutoToggle.checked)setTimeout(()=>checkBeastUpdate(true),1200);
 </script>
 </body>
 </html>
@@ -4768,7 +5077,7 @@ void handle_fs_list(int fd, std::string dir_path) {
   };
   add_root("/", "/");
   add_root("/data", "/data");
-  add_root("/data/MaxHEN", "MaxHEN");
+  add_root("/data/MaxHEN", "Beast HEN data (legacy path)");
   add_root("/user", "/user");
   for (int i = 0; i <= 7; ++i)
     add_root("/mnt/usb" + std::to_string(i), "USB" + std::to_string(i));
@@ -5599,6 +5908,44 @@ void handle_client(int fd) {
     handle_info(fd);
     return;
   }
+  if (method == "GET" && path == "/api/ui/themes") {
+    const char *prefs_path = "/data/MaxHEN/ui_themes.json";
+    struct stat prefs_st {};
+    if (::stat(prefs_path, &prefs_st) != 0 || !S_ISREG(prefs_st.st_mode) ||
+        prefs_st.st_size <= 0 || prefs_st.st_size > 64 * 1024) {
+      send_json(fd, 200, "{\"ok\":true,\"stored\":false,\"themes\":[],\"selected\":\"\",\"density\":\"comfortable\"}");
+      return;
+    }
+    const int prefs_fd = ::open(prefs_path, O_RDONLY);
+    if (prefs_fd < 0) {
+      send_json(fd, 200, "{\"ok\":true,\"stored\":false,\"themes\":[],\"selected\":\"\",\"density\":\"comfortable\"}");
+      return;
+    }
+    std::string prefs(static_cast<size_t>(prefs_st.st_size), '\0');
+    size_t prefs_off = 0;
+    while (prefs_off < prefs.size()) {
+      const ssize_t n = ::read(prefs_fd, prefs.data() + prefs_off, prefs.size() - prefs_off);
+      if (n <= 0) break;
+      prefs_off += static_cast<size_t>(n);
+    }
+    ::close(prefs_fd);
+    prefs.resize(prefs_off);
+    cJSON *root = cJSON_Parse(prefs.c_str());
+    const cJSON *themes = root ? cJSON_GetObjectItemCaseSensitive(root, "themes") : nullptr;
+    if (!cJSON_IsObject(root) || !cJSON_IsArray(themes)) {
+      if (root) cJSON_Delete(root);
+      send_json(fd, 200, "{\"ok\":true,\"stored\":false,\"themes\":[],\"selected\":\"\",\"density\":\"comfortable\"}");
+      return;
+    }
+    cJSON_AddBoolToObject(root, "ok", 1);
+    cJSON_AddBoolToObject(root, "stored", 1);
+    char *printed = cJSON_PrintUnformatted(root);
+    const std::string json = printed ? printed : "{\"ok\":true,\"themes\":[],\"selected\":\"\",\"density\":\"comfortable\"}";
+    if (printed) cJSON_free(printed);
+    cJSON_Delete(root);
+    send_json(fd, 200, json);
+    return;
+  }
   if (method == "GET" && path == "/api/audio/status") {
     const auto st = max::daemon::remote_audio::status();
     std::string j = "{\"ok\":true,\"ready\":";
@@ -6109,6 +6456,118 @@ void handle_client(int fd) {
     body.append(tmp, static_cast<size_t>(n));
   }
 
+  if (method == "POST" && path == "/api/ui/themes") {
+    if (content_len == 0 || content_len > 64 * 1024 || body.size() != content_len) {
+      send_json(fd, 413, "{\"ok\":false,\"message\":\"Theme settings body is invalid or too large\"}");
+      return;
+    }
+    cJSON *root = cJSON_Parse(body.c_str());
+    const cJSON *themes = root ? cJSON_GetObjectItemCaseSensitive(root, "themes") : nullptr;
+    const cJSON *selected = root ? cJSON_GetObjectItemCaseSensitive(root, "selected") : nullptr;
+    const cJSON *density = root ? cJSON_GetObjectItemCaseSensitive(root, "density") : nullptr;
+    bool valid = cJSON_IsObject(root) && cJSON_IsArray(themes) &&
+                 cJSON_GetArraySize(themes) <= 12 && cJSON_IsString(selected) &&
+                 selected->valuestring && std::strlen(selected->valuestring) <= 64 &&
+                 cJSON_IsString(density) && density->valuestring;
+    if (valid) {
+      const std::string density_value = density->valuestring;
+      valid = density_value == "comfortable" || density_value == "compact" ||
+              density_value == "spacious";
+    }
+    if (valid) {
+      cJSON *theme = nullptr;
+      cJSON_ArrayForEach(theme, themes) {
+        const cJSON *id = cJSON_GetObjectItemCaseSensitive(theme, "id");
+        const cJSON *name = cJSON_GetObjectItemCaseSensitive(theme, "name");
+        const cJSON *palette = cJSON_GetObjectItemCaseSensitive(theme, "palette");
+        const cJSON *layout = cJSON_GetObjectItemCaseSensitive(theme, "layout");
+        if (!cJSON_IsObject(theme) || !cJSON_IsString(id) || !id->valuestring ||
+            std::strncmp(id->valuestring, "custom-", 7) != 0 ||
+            std::strlen(id->valuestring) > 64 || !cJSON_IsString(name) ||
+            !name->valuestring || std::strlen(name->valuestring) == 0 ||
+            std::strlen(name->valuestring) > 128 || !cJSON_IsObject(palette) ||
+            !cJSON_IsObject(layout)) {
+          valid = false;
+          break;
+        }
+        const char *color_keys[] = {"bg", "panel", "accent", "accent2", "text"};
+        for (const char *key : color_keys) {
+          const cJSON *color = cJSON_GetObjectItemCaseSensitive(palette, key);
+          if (!cJSON_IsString(color) || !color->valuestring ||
+              std::strlen(color->valuestring) != 7 || color->valuestring[0] != '#') {
+            valid = false;
+            break;
+          }
+          for (size_t i = 1; i < 7; ++i) {
+            if (!std::isxdigit(static_cast<unsigned char>(color->valuestring[i]))) {
+              valid = false;
+              break;
+            }
+          }
+          if (!valid) break;
+        }
+        if (!valid) break;
+        const cJSON *theme_density = cJSON_GetObjectItemCaseSensitive(layout, "density");
+        const cJSON *font = cJSON_GetObjectItemCaseSensitive(layout, "font");
+        const cJSON *backdrop = cJSON_GetObjectItemCaseSensitive(layout, "backdrop");
+        const cJSON *radius = cJSON_GetObjectItemCaseSensitive(layout, "radius");
+        const cJSON *scale = cJSON_GetObjectItemCaseSensitive(layout, "scale");
+        const cJSON *width = cJSON_GetObjectItemCaseSensitive(layout, "width");
+        auto is_choice = [](const cJSON *item, const char *a, const char *b,
+                            const char *c = nullptr, const char *d = nullptr) {
+          if (!cJSON_IsString(item) || !item->valuestring) return false;
+          const std::string v = item->valuestring;
+          return v == a || v == b || (c && v == c) || (d && v == d);
+        };
+        auto in_range = [](const cJSON *item, int min, int max, int step) {
+          if (!cJSON_IsNumber(item)) return false;
+          const double v = item->valuedouble;
+          return v >= min && v <= max && v == static_cast<int>(v) &&
+                 (static_cast<int>(v) - min) % step == 0;
+        };
+        if (!is_choice(theme_density, "comfortable", "compact", "spacious") ||
+            !is_choice(font, "system", "arial", "serif", "mono") ||
+            !is_choice(backdrop, "grid", "glow", "plain") ||
+            !in_range(radius, 0, 28, 2) || !in_range(scale, 85, 125, 5) ||
+            !in_range(width, 800, 1800, 50)) {
+          valid = false;
+          break;
+        }
+      }
+    }
+    if (!valid) {
+      if (root) cJSON_Delete(root);
+      send_json(fd, 400, "{\"ok\":false,\"message\":\"Invalid theme profile\"}");
+      return;
+    }
+    cJSON *stored = cJSON_CreateObject();
+    cJSON_AddItemToObject(stored, "themes", cJSON_Duplicate(themes, 1));
+    cJSON_AddStringToObject(stored, "selected", selected->valuestring);
+    cJSON_AddStringToObject(stored, "density", density->valuestring);
+    char *printed = cJSON_PrintUnformatted(stored);
+    const std::string serialized = printed ? printed : "";
+    if (printed) cJSON_free(printed);
+    cJSON_Delete(stored);
+    cJSON_Delete(root);
+    std::lock_guard<std::mutex> theme_lock(g_theme_prefs_mutex);
+    (void)::mkdir("/data/MaxHEN", 0777);
+    const char *prefs_path = "/data/MaxHEN/ui_themes.json";
+    const std::string temp_path = std::string(prefs_path) + ".tmp";
+    const int out_fd = ::open(temp_path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    bool saved = out_fd >= 0 && !serialized.empty();
+    if (saved && !write_all_fd(out_fd, serialized.data(), serialized.size())) saved = false;
+    if (saved && ::fsync(out_fd) != 0) saved = false;
+    if (out_fd >= 0 && ::close(out_fd) != 0) saved = false;
+    if (saved && ::rename(temp_path.c_str(), prefs_path) != 0) saved = false;
+    if (!saved) {
+      (void)::unlink(temp_path.c_str());
+      send_json(fd, 500, "{\"ok\":false,\"message\":\"Could not save theme settings\"}");
+      return;
+    }
+    send_json(fd, 200, "{\"ok\":true}");
+    return;
+  }
+
       if (method == "GET" && path == "/api/klog/tail") {
     uint64_t since = 0;
     const std::string sq = query_param(query, "since");
@@ -6450,11 +6909,11 @@ void handle_client(int fd) {
     return;
   }
   if (method == "POST" && path == "/api/system/apply_update") {
-    const char *kUpdPath = "/data/MaxHEN/updates/MaxHEN.elf";
+    const char *kUpdPath = "/data/MaxHEN/updates/BeastHEN.elf";
     struct stat st {};
     if (::stat(kUpdPath, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0 ||
         st.st_size > 64 * 1024 * 1024) {
-      send_json(fd, 404, "{\"ok\":false,\"message\":\"No staged MaxHEN.elf update found\"}");
+      send_json(fd, 404, "{\"ok\":false,\"message\":\"No staged BeastHEN.elf update found\"}");
       return;
     }
     const int ufd = ::open(kUpdPath, O_RDONLY);
@@ -7693,7 +8152,7 @@ void handle_client(int fd) {
     return;
   }
   if (method == "POST" && path == "/api/system/shutdown_stack") {
-    send_json(fd, 200, "{\"ok\":true,\"message\":\"Stopping MaxHEN stack...\"}");
+    send_json(fd, 200, "{\"ok\":true,\"message\":\"Stopping Beast HEN stack...\"}");
     daemon_request_stack_shutdown();
     return;
   }
@@ -8210,11 +8669,11 @@ void handle_client(int fd) {
     return;
   }
   if (method == "POST" && path == "/api/system/apply_update") {
-    const char *kUpdPath = "/data/MaxHEN/updates/MaxHEN.elf";
+    const char *kUpdPath = "/data/MaxHEN/updates/BeastHEN.elf";
     struct stat st {};
     if (::stat(kUpdPath, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0 ||
         st.st_size > 64 * 1024 * 1024) {
-      send_json(fd, 404, "{\"ok\":false,\"message\":\"No staged MaxHEN.elf update found\"}");
+      send_json(fd, 404, "{\"ok\":false,\"message\":\"No staged BeastHEN.elf update found\"}");
       return;
     }
     const int ufd = ::open(kUpdPath, O_RDONLY);
