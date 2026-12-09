@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(MaxHEN C CXX ASM)
+project(BeastHEN C CXX ASM)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
@@ -8,17 +8,16 @@ set(MAXHEN_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 set(PROJECT_ROOT "${MAXHEN_SOURCE_DIR}")
 get_filename_component(MAXHEN_ROOT "${MAXHEN_SOURCE_DIR}/.." ABSOLUTE)
 
-set(MAXHEN_PLATFORM "PS5" CACHE STRING "Target console platform (PS5 or PS4)")
-set_property(CACHE MAXHEN_PLATFORM PROPERTY STRINGS PS5 PS4)
-if(NOT MAXHEN_PLATFORM STREQUAL "PS5" AND NOT MAXHEN_PLATFORM STREQUAL "PS4")
-	message(FATAL_ERROR "MAXHEN_PLATFORM must be PS5 or PS4 (got: ${MAXHEN_PLATFORM})")
+set(MAXHEN_PLATFORM "PS5" CACHE STRING "Beast HEN target platform (PS5 only)")
+set_property(CACHE MAXHEN_PLATFORM PROPERTY STRINGS PS5)
+if(NOT MAXHEN_PLATFORM STREQUAL "PS5")
+	message(FATAL_ERROR "Beast HEN supports PS5 only (got: ${MAXHEN_PLATFORM})")
 endif()
 
 set(MAXHEN_THIRD_PARTY_DIR "${MAXHEN_ROOT}/third_party" CACHE PATH
 	"Third-party dependency source directory")
 set(MAXHEN_COMMON_DIR "${MAXHEN_SOURCE_DIR}/common")
 set(MAXHEN_PS5_STUB_DIR "${MAXHEN_SOURCE_DIR}/platform/ps5/stubs")
-set(MAXHEN_PS4_STUB_DIR "${MAXHEN_SOURCE_DIR}/platform/ps4/stubs")
 set(MAXHEN_GENERATED_INCLUDE_DIR "${CMAKE_BINARY_DIR}/generated/include")
 set(MAXHEN_VERSION_HEADER
 	"${MAXHEN_GENERATED_INCLUDE_DIR}/max/version.h")
@@ -28,7 +27,7 @@ include(MaxTarget)
 
 # ---------------------------------------------------------------------------
 # Artifact layout
-#   ${CMAKE_BINARY_DIR}/bin  — ELFs (daemon, util, bootstrapper, MaxHEN, …)
+#   ${CMAKE_BINARY_DIR}/bin  — ELFs (daemon, util, bootstrapper, Beast HEN, …)
 #   ${CMAKE_BINARY_DIR}/lib  — built static libs (libmax_*, …)
 # PS5 system-library stubs stay under source/platform/ps5/stubs.
 # ---------------------------------------------------------------------------
@@ -51,7 +50,7 @@ add_custom_target(max_version
 		"-DOUTPUT_FILE=${MAXHEN_VERSION_HEADER}"
 		-P "${MAXHEN_SOURCE_DIR}/cmake/GenerateVersionHeader.cmake"
 	BYPRODUCTS "${MAXHEN_VERSION_HEADER}"
-	COMMENT "Generating MaxHEN build version"
+	COMMENT "Generating Beast HEN build version"
 	VERBATIM
 )
 
@@ -84,7 +83,7 @@ target_include_directories(max_x64_reloc PUBLIC
 	"${MAXHEN_SOURCE_DIR}/libmax_detour/include"
 )
 
-# Core libraries (PS5 full suite; PS4 incrementally enabled during port)
+# Shared first-party libraries used by the PS5 build.
 add_subdirectory(libmax_platform)
 add_subdirectory(libmax_proc)
 add_subdirectory(libmax_ready)
@@ -104,19 +103,12 @@ add_subdirectory(libmax_plugin_manager)
 add_subdirectory(libmax_elfldr)
 add_subdirectory(libmax_sprx)
 
-if(MAXHEN_PLATFORM STREQUAL "PS5")
-	add_subdirectory(libNineS)
+add_subdirectory(libNineS)
 
-	# Executables & payloads
-	add_subdirectory(max_elfldr_server)
-	add_subdirectory(shellui)
-	add_subdirectory(util)
-	add_subdirectory(daemon)
-	add_subdirectory(bootstrapper)
-	add_subdirectory(unpacker)
-else()
-	# PS4 executables: shellui.elf + daemon.elf + MaxHEN-PS4.elf
-	add_subdirectory(shellui)
-	add_subdirectory(daemon)
-	add_subdirectory(bootstrapper)
-endif()
+# PS5 executables and payloads.
+add_subdirectory(max_elfldr_server)
+add_subdirectory(shellui)
+add_subdirectory(util)
+add_subdirectory(daemon)
+add_subdirectory(bootstrapper)
+add_subdirectory(unpacker)

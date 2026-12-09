@@ -1,7 +1,8 @@
-# MaxHEN — source tree
+# Beast HEN — source tree
 
-This directory contains the **MaxHEN** CMake targets and first-party source,
-licensed under **GPLv3**. See the [root README](../README.md) for supported
+This directory contains the **Beast HEN** PS5 CMake targets and first-party
+source. It is based on the GPLv3-licensed MaxHEN codebase; preserve its
+license and attribution notices. See the [root README](../README.md) for
 features, usage, configuration, and credits.
 
 ## Layout
@@ -36,7 +37,7 @@ export PS5_PAYLOAD_SDK=/path/to/ps5-payload-sdk
 ./scripts/build.sh
 ```
 
-Configures with `prospero-cmake` and builds all libraries, `shellui`, `max_elfldr_server`, `daemon`, `util`, `bootstrapper` (LZMA packed), and `MaxHEN.elf` in one Ninja pass.
+Configures with `prospero-cmake` and builds all PS5 libraries, `shellui`, `max_elfldr_server`, `daemon`, `util`, `bootstrapper` (LZMA packed), and `BeastHEN.elf` in one Ninja pass.
 See [`../third_party/README.md`](../third_party/README.md) and
 `./scripts/build.sh --help`.
 
@@ -52,7 +53,7 @@ cmake --build build/ps5-debug
 cmake --build build
 ```
 
-Preset builds write to `build/<preset>/bin/` and `build/<preset>/lib/`;
+Only PS5 is supported. Preset builds write to `build/<preset>/bin/` and `build/<preset>/lib/`;
 manual `-B build` builds write under `build/bin/` and `build/lib/`.
 
 ## Further reading
