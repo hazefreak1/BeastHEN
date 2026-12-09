@@ -120,7 +120,7 @@ MaxHEN/
 - 提权、分区 remount、阻止更新
 - 以 `.incbin` 嵌入 `max_elfldr.elf`、`daemon.elf`、`util.elf` 与图标资源
 - 先用外部 9021 启动内置 `max_elfldr.elf`，再通过 9020 启动 util / daemon
-- 扫描并自动启动带 `.auto_start` 标记的用户 Payload ELF
+- 扫描并自动启动带 `.auto_start` 标记的用户 Payload ELF；内部 `/data/MaxHEN/payloads/` 中的 `kraken-mount.elf` 默认自动启动
 - 可选日志端口 **9088**
 
 关键启动策略：
@@ -129,7 +129,9 @@ MaxHEN/
 2. 启动内置 `max_elfldr.elf`，并通过握手确认 `127.0.0.1:9020`
 3. 顺序发送内部 ELF 字节：util → daemon；9020 是正常路径，9021 仅承担引导/恢复职责
 4. 各子 ELF 启动后把主线程名设为稳定进程名（`max_util.elf` / `max_daemon.elf`）
-5. 仅在 9020 健康时加载 `/data/MaxHEN/payloads/` 下带 `.auto_start` 的用户 `.elf`；插件由
+5. 仅在 9020 健康时加载外部 payload；普通用户 ELF 需要 `.auto_start` 标记，
+   内部目录的 `kraken-mount.elf` 默认自动启动并先于其他用户 Payload 执行；USB 中的同名 ELF 需要显式标记。对应的
+   `.no_auto_start` 标记文件可关闭默认自动启动。插件由
    `libmax_plugin_manager` 扫描 `/data/MaxHEN/plugins/`，校验 `.max_plugin`
    descriptor 后按 `AUTO_START` 启动。已有有效 PID 记录时保持现有实例，否则必须取得精确 PID
 
